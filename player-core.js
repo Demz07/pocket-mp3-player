@@ -233,6 +233,76 @@
     return { id: remaining[0], bag: remaining.slice(1) };
   }
 
+  /* ---------- Saved queue (localStorage) ---------- */
+  const QUEUE_STORAGE_VERSION = 1;
+  const MAX_SAVED_TRACKS = 500;
+
+  function cleanLabel(value, fallback) {
+    const s = typeof value === "string" ? value.trim() : "";
+    return (s || fallback).slice(0, 200);
+  }
+
+  /* Only the parts needed to rebuild the queue: id, title, artist. */
+  function serializeQueue(tracks, currentIndex) {
+    const list = (tracks || [])
+      .filter((t) => t && isVideoId(t.id))
+      .slice(0, MAX_SAVED_TRACKS)
+      .map((t) => ({
+        id: t.id,
+        title: cleanLabel(t.title, `TRACK ${t.id.slice(0, 5)}`),
+        artist: cleanLabel(t.artist, "YOUTUBE"),
+      }));
+    const idx = Number.isInteger(currentIndex) ? currentIndex : 0;
+    return JSON.stringify({
+      v: QUEUE_STORAGE_VERSION,
+      tracks: list,
+      currentIndex: list.length
+        ? Math.min(Math.max(0, idx), list.length - 1)
+        : 0,
+    });
+  }
+
+  /* Returns { tracks, currentIndex } or null when nothing valid is saved.
+     Defensive: storage can be edited by hand or by an older version. */
+  function parseSavedQueue(raw) {
+    if (typeof raw !== "string" || !raw) return null;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+    if (!data || typeof data !== "object" || !Array.isArray(data.tracks)) {
+      return null;
+    }
+    const seen = new Set();
+    const tracks = [];
+    for (const t of data.tracks) {
+      if (!t || !isVideoId(t.id) || seen.has(t.id)) continue;
+      seen.add(t.id);
+      tracks.push({
+        id: t.id,
+        title: cleanLabel(t.title, `TRACK ${t.id.slice(0, 5)}`),
+        artist: cleanLabel(t.artist, "YOUTUBE"),
+      });
+      if (tracks.length >= MAX_SAVED_TRACKS) break;
+    }
+    let currentIndex = Number.isInteger(data.currentIndex)
+      ? data.currentIndex
+      : 0;
+    if (currentIndex < 0 || currentIndex >= tracks.length) currentIndex = 0;
+    return { tracks, currentIndex };
+  }
+
+  /* Tracks still showing a placeholder name need their title looked up. */
+  function needsMetadata(track) {
+    return (
+      !!track &&
+      (String(track.title || "").startsWith("TRACK ") ||
+        String(track.artist || "").startsWith("LOADING"))
+    );
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -248,6 +318,9 @@
     nextPlayableIndex,
     shuffled,
     pickShuffleNext,
+    serializeQueue,
+    parseSavedQueue,
+    needsMetadata,
   };
 
   if (typeof module === "object" && module.exports) {
