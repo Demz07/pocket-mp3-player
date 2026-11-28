@@ -11,6 +11,7 @@
       name="apple-mobile-web-app-status-bar-style"
       content="black-translucent"
     />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#050505" />
     <title>Y2K Pocket MP3 Widget</title>
     <link
@@ -68,11 +69,11 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 12px;
+        padding: 10px;
         overflow-x: hidden;
       }
 
-      /* Responsive Scaling when inside Floating OS Window */
+      /* Responsive Scaling when inside Desktop Floating OS Window */
       body.in-pip-window {
         padding: 4px;
         min-height: 100vh;
@@ -103,9 +104,9 @@
         flex-shrink: 0;
       }
 
-      /* Hidden Probes & Auto-PiP Hardware Streamer */
+      /* Hidden Probes */
       #yt-probe-wrap,
-      #hw-stream-wrap {
+      #hw-canvas-wrap {
         position: fixed;
         left: -9999px;
         top: -9999px;
@@ -113,7 +114,7 @@
         height: 1px;
         overflow: hidden;
         pointer-events: none;
-        opacity: 0.01;
+        opacity: 0;
       }
 
       /* ==========================================
@@ -246,6 +247,20 @@
         box-shadow:
           inset 0 2px 5px rgba(0, 0, 0, 0.25),
           0 1px 0 var(--case-highlight);
+        position: relative;
+      }
+
+      /* Viewport-Aligned Mobile Auto-PiP Video Streamer
+     Must be inside the visible viewport with real dimensions so Android & iOS allow Auto-PiP on Home-Swipe! */
+      #hw-widget-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.001;
+        pointer-events: none;
+        z-index: 0;
+        object-fit: contain;
       }
 
       .lcd-screen {
@@ -262,6 +277,7 @@
         height: 142px;
         position: relative;
         overflow: hidden;
+        z-index: 1;
         transition:
           background 0.3s,
           border-color 0.3s;
@@ -1013,17 +1029,9 @@
     <!-- Hidden YT Probe Player for Native Playlist Unpacking -->
     <div id="yt-probe-wrap"><div id="yt-probe"></div></div>
 
-    <!-- Hidden Live 2000s Hardware UI Canvas & Auto-PiP Video Streamer -->
-    <div id="hw-stream-wrap">
+    <!-- Offscreen Hi-DPI Canvas for Live 2000s Hardware UI Rendering -->
+    <div id="hw-canvas-wrap">
       <canvas id="hw-widget-canvas" width="460" height="250"></canvas>
-      <video
-        id="hw-widget-video"
-        width="460"
-        height="250"
-        playsinline
-        muted
-        autopictureinpicture
-      ></video>
     </div>
 
     <div id="app-container">
@@ -1042,7 +1050,7 @@
               class="rim-switch active"
               id="btn-autopop"
               onclick="toggleAutoPopMode()"
-              title="Automatically Pop Out Player Widget When Exiting Browser/Tab"
+              title="Auto-Pop Player Widget When Exiting Browser (Mobile & Desktop)"
             >
               <svg class="px-icon" width="8" height="8" viewBox="0 0 16 16">
                 <path d="M2 2h12v12H2V2zm2 2v8h8V4H4zm2 2h4v4H6V6z" />
@@ -1064,7 +1072,7 @@
               class="rim-switch"
               id="float-btn"
               onclick="popOutPlayer(false)"
-              title="Pop Out Floating OS Player Widget Now"
+              title="Pop Out Floating OS Player Widget (Works on Mobile & Desktop)"
             >
               <svg class="px-icon" width="8" height="8" viewBox="0 0 16 16">
                 <path
@@ -1078,6 +1086,16 @@
 
         <!-- Recessed Backlit LCD Screen -->
         <div class="lcd-bezel">
+          <!-- Viewport-Aligned Mobile & Desktop PiP Video Streamer -->
+          <video
+            id="hw-widget-video"
+            width="460"
+            height="250"
+            playsinline
+            webkit-playsinline
+            autopictureinpicture
+          ></video>
+
           <div class="lcd-screen">
             <!-- 2000s LCD Matrix Top Status Bar -->
             <div class="lcd-status-bar">
@@ -1646,7 +1664,7 @@
       }
 
       // ==========================================
-      // 4. LIVE 2000s HARDWARE UI STREAMER & AUTO-EXIT WIDGET
+      // 4. MOBILE + DESKTOP 2000s HARDWARE UI STREAMER & AUTO-EXIT ENGINE
       // ==========================================
       const hwCanvas = document.getElementById("hw-widget-canvas");
       const hwCtx = hwCanvas.getContext("2d");
@@ -1658,6 +1676,7 @@
       let autoPopEnabled = true;
       let pipOpenedAutomatically = false;
       let marqueeOffset = 0;
+      let keepAliveAudioCtx = null;
 
       canvasArtImg.onload = () => {
         canvasArtReady = true;
@@ -1668,7 +1687,6 @@
 
       function loadCanvasArt(videoId) {
         canvasArtReady = false;
-        // CORS-safe proxy so the Hardware UI Canvas never taints during PiP streaming
         canvasArtImg.src = `https://wsrv.nl/?url=https://i.ytimg.com/vi/${videoId}/hqdefault.jpg&w=120&h=120&fit=cover`;
       }
 
@@ -1686,7 +1704,7 @@
         ctx.closePath();
       }
 
-      // Renders the exact 2000s MP3 Player Hardware UI onto the offscreen Canvas at 15 FPS
+      // Renders the exact 2000s MP3 Player Hardware UI onto the Canvas Stream for Mobile & Desktop PiP
       function renderHardwareUIFrame() {
         const styles = getComputedStyle(getActiveRoot());
         const caseBg = styles.getPropertyValue("--case-bg").trim() || "#ebebeb";
@@ -1725,7 +1743,7 @@
 
         hwCtx.fillStyle = btnIcon;
         hwCtx.font = 'bold 9px "Silkscreen", monospace';
-        hwCtx.fillText("Y2K-MP3 // WIDGET MODE", 40, 24);
+        hwCtx.fillText("Y2K-MP3 // POCKET WIDGET", 40, 24);
 
         // Recessed LCD Bezel & Backlit Screen
         drawRoundedRect(hwCtx, 18, 32, W - 36, 144, 20);
@@ -1787,7 +1805,7 @@
           hwCtx.fillText("MP3", artX + 12, artY + 29);
         }
 
-        // Track Title & Artist on LCD (Clipped region with marquee)
+        // Track Title & Artist on LCD
         const track = playlist[currentIndex] || {
           title: "NO TRACK",
           artist: "Y2K MP3",
@@ -1870,7 +1888,6 @@
         drawGrille(26, 192);
         drawGrille(W - 56, 192);
 
-        // Center Control Wells
         const drawPillButton = (cx, cy, radius, label) => {
           hwCtx.beginPath();
           hwCtx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -1885,7 +1902,6 @@
           hwCtx.fillText(label, cx - lw / 2, cy + 3);
         };
 
-        // Left, Center, Right Wells
         drawRoundedRect(hwCtx, 82, 187, 78, 42, 21);
         hwCtx.fillStyle = wellBg;
         hwCtx.fill();
@@ -1906,21 +1922,45 @@
         drawPillButton(357, 208, 15, "*");
       }
 
-      // Arms the Canvas -> Video stream on first user interaction so it can pop out on browser exit
+      // Arms the Canvas + Inaudible WebAudio Track so Android & iOS treat it as an active media stream
       function armHardwareVideoStream() {
         renderHardwareUIFrame();
         if (!streamArmed && hwCanvas.captureStream) {
           try {
-            const stream = hwCanvas.captureStream(15);
-            hwVideo.srcObject = stream;
-            hwVideo.muted = true;
+            const videoStream = hwCanvas.captureStream(15);
+
+            // Attach an inaudible WebAudio track so Mobile OSes (Android/iOS) allow Auto-PiP on Home-Swipe
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              keepAliveAudioCtx = new AudioCtx();
+              const osc = keepAliveAudioCtx.createOscillator();
+              const gain = keepAliveAudioCtx.createGain();
+              gain.gain.value = 0.0001; // Inaudible keep-alive signal
+              const dest = keepAliveAudioCtx.createMediaStreamDestination();
+              osc.connect(gain);
+              gain.connect(dest);
+              osc.start();
+              const audioTrack = dest.stream.getAudioTracks()[0];
+              if (audioTrack) videoStream.addTrack(audioTrack);
+            }
+
+            hwVideo.srcObject = videoStream;
+            hwVideo.muted = false;
+            hwVideo.volume = 0.01;
             hwVideo.setAttribute("autopictureinpicture", "");
             hwVideo.autoPictureInPicture = true;
             streamArmed = true;
           } catch (_) {}
         }
+        if (keepAliveAudioCtx && keepAliveAudioCtx.state === "suspended") {
+          keepAliveAudioCtx.resume().catch(() => {});
+        }
         if (streamArmed && hwVideo.paused) {
-          hwVideo.play().catch(() => {});
+          hwVideo.play().catch(() => {
+            // Fallback if unmuted play was blocked prior to gesture
+            hwVideo.muted = true;
+            hwVideo.play().catch(() => {});
+          });
         }
       }
 
@@ -1950,7 +1990,7 @@
             nextTrack(),
           );
 
-          // W3C Auto-PiP Handler: Automatically invoked by Chrome/Edge when switching tabs/apps!
+          // Automatic Picture-in-Picture Handler when exiting browser / switching apps
           try {
             navigator.mediaSession.setActionHandler(
               "enterpictureinpicture",
@@ -1985,7 +2025,7 @@
         }
       }
 
-      // Trigger Live Hardware UI Video PiP Widget (works on Mobile & Desktop)
+      // Trigger Live Hardware UI Video PiP Widget (Mobile iOS/Android & Desktop)
       async function triggerHardwareVideoPiP(isAuto = false) {
         try {
           armHardwareVideoStream();
@@ -1996,20 +2036,34 @@
             document.getElementById("float-btn-text").textContent = "DOCK";
             document.getElementById("float-btn").classList.add("active");
             return true;
-          } else if (hwVideo.webkitSetPresentationMode) {
+          } else if (
+            hwVideo.webkitSupportsPresentationMode &&
+            hwVideo.webkitSupportsPresentationMode("picture-in-picture")
+          ) {
             hwVideo.webkitSetPresentationMode("picture-in-picture");
             pipOpenedAutomatically = isAuto;
+            document.getElementById("float-btn-text").textContent = "DOCK";
+            document.getElementById("float-btn").classList.add("active");
             return true;
           }
         } catch (_) {}
         return false;
       }
 
+      hwVideo.addEventListener("enterpictureinpicture", () => {
+        document.getElementById("float-btn-text").textContent = "DOCK";
+        document.getElementById("float-btn").classList.add("active");
+      });
+
       hwVideo.addEventListener("leavepictureinpicture", () => {
         pipOpenedAutomatically = false;
         if (!pipWindow) {
           document.getElementById("float-btn-text").textContent = "FLOAT";
           document.getElementById("float-btn").classList.remove("active");
+        }
+        // Keep video playing so future home-swipes continue to auto-pop
+        if (isPlaying && hwVideo.paused) {
+          hwVideo.play().catch(() => {});
         }
       });
 
@@ -2024,7 +2078,6 @@
             triggerHardwareVideoPiP(true);
           }
         } else if (document.visibilityState === "visible") {
-          // If it popped out automatically on exit, dock it smoothly when returning to the tab
           if (pipOpenedAutomatically) {
             if (document.pictureInPictureElement === hwVideo) {
               document.exitPictureInPicture().catch(() => {});
@@ -2037,14 +2090,16 @@
         }
       });
 
-      // Arm stream on any click/touch inside the player so Auto-Pop is ready before exiting
-      document.addEventListener(
-        "pointerdown",
-        () => {
-          if (autoPopEnabled) armHardwareVideoStream();
-        },
-        { passive: true },
-      );
+      // Arm stream on any touch/click so Mobile Auto-PiP is unlocked before the user swipes home
+      ["pointerdown", "touchstart", "click"].forEach((evt) => {
+        document.addEventListener(
+          evt,
+          () => {
+            if (autoPopEnabled) armHardwareVideoStream();
+          },
+          { passive: true, once: false },
+        );
+      });
 
       // ==========================================
       // 6. PLAYBACK CONTROLS & TOUCH SCRUBBING
@@ -2206,7 +2261,6 @@
             });
           });
         }
-        // Always keep the offscreen Hardware UI Canvas updated for the Floating Widget
         renderHardwareUIFrame();
       }, 125);
 
@@ -2867,7 +2921,7 @@
       }
 
       // ==========================================
-      // 9. RESPONSIVE FLOATING WIDGET (Document PiP + Video PiP)
+      // 9. RESPONSIVE FLOATING WIDGET (Mobile Video PiP + Desktop Document PiP)
       // ==========================================
       let pipWindow = null;
 
@@ -2941,7 +2995,7 @@
           return;
         }
 
-        // 1. Try Interactive Document Picture-in-Picture (Full HTML/CSS Hardware UI)
+        // 1. Desktop Chromium: Interactive Document Picture-in-Picture (Full HTML/CSS Hardware UI)
         if ("documentPictureInPicture" in window) {
           try {
             if (pipWindow) return;
@@ -2992,7 +3046,7 @@
           } catch (_) {}
         }
 
-        // 2. Fallback / Mobile OS Widget: Stream the Live 2000s Hardware UI Canvas into Native PiP
+        // 2. Mobile Devices (Android & iOS): Stream the Live 2000s Hardware UI Canvas + Keep-Alive Audio into Native OS PiP
         const ok = await triggerHardwareVideoPiP(isAuto);
         if (!ok && !isAuto) {
           toggleCompactWidget();
