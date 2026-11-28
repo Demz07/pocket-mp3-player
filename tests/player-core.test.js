@@ -13,6 +13,9 @@ const {
   nextPlayableIndex,
   shuffled,
   pickShuffleNext,
+  serializeQueue,
+  parseSavedQueue,
+  needsMetadata,
 } = require("../player-core.js");
 
 const ID = "dQw4w9WgXcQ";
@@ -274,4 +277,74 @@ test("pickShuffleNext adapts to queue edits and unplayable songs", () => {
     pickShuffleNext(["a", "b"], "a", [], Math.random, () => false).id,
     null,
   );
+});
+
+test("saved queue round-trips id/title/artist and the current song", () => {
+  const tracks = [
+    { id: ID, title: "NEVER GONNA", artist: "RICK", failed: true },
+    { id: ID2, title: "24K MAGIC", artist: "BRUNO MARS" },
+  ];
+  const restored = parseSavedQueue(serializeQueue(tracks, 1));
+  assert.deepEqual(restored, {
+    tracks: [
+      { id: ID, title: "NEVER GONNA", artist: "RICK" }, // transient flags dropped
+      { id: ID2, title: "24K MAGIC", artist: "BRUNO MARS" },
+    ],
+    currentIndex: 1,
+  });
+});
+
+test("an emptied queue stays empty (no defaults coming back)", () => {
+  assert.deepEqual(parseSavedQueue(serializeQueue([], 0)), {
+    tracks: [],
+    currentIndex: 0,
+  });
+});
+
+test("parseSavedQueue rejects junk and sanitises hand-edited storage", () => {
+  assert.equal(parseSavedQueue(null), null);
+  assert.equal(parseSavedQueue(""), null);
+  assert.equal(parseSavedQueue("{not json"), null);
+  assert.equal(parseSavedQueue(JSON.stringify({ tracks: "nope" })), null);
+  const out = parseSavedQueue(
+    JSON.stringify({
+      tracks: [
+        { id: ID, title: "  OK  ", artist: "" },
+        { id: ID }, // duplicate
+        { id: "<script>bad" }, // invalid id
+        null,
+        { id: ID2, title: 42, artist: "A".repeat(500) },
+      ],
+      currentIndex: 99,
+    }),
+  );
+  assert.equal(out.tracks.length, 2);
+  assert.deepEqual(out.tracks[0], { id: ID, title: "OK", artist: "YOUTUBE" });
+  assert.equal(out.tracks[1].title, `TRACK ${ID2.slice(0, 5)}`);
+  assert.equal(out.tracks[1].artist.length, 200);
+  assert.equal(out.currentIndex, 0); // out of range -> first song
+});
+
+test("serializeQueue skips invalid tracks and caps the size", () => {
+  const many = Array.from({ length: 600 }, (_, i) => ({
+    id: `abcdefghi${String(i).padStart(2, "0")}`.slice(0, 11),
+    title: "T",
+    artist: "A",
+  }));
+  const data = JSON.parse(serializeQueue([...many, { id: "bad" }], 5));
+  assert.equal(data.tracks.length <= 500, true);
+  assert.equal(data.currentIndex, 5);
+});
+
+test("needsMetadata only flags placeholder names", () => {
+  assert.equal(
+    needsMetadata({ title: "TRACK dQw4w", artist: "LOADING..." }),
+    true,
+  );
+  assert.equal(needsMetadata({ title: "X", artist: "LOADING MIX..." }), true);
+  assert.equal(
+    needsMetadata({ title: "24K MAGIC", artist: "BRUNO MARS" }),
+    false,
+  );
+  assert.equal(needsMetadata(null), false);
 });

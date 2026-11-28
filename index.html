@@ -267,24 +267,6 @@
       .rim-switch:hover {
         filter: brightness(1.06);
       }
-      .rim-switch.auto-on {
-        border-color: #0f380f;
-        color: #0f380f;
-        background: linear-gradient(180deg, #b8f5c8 0%, #5cd67d 100%);
-      }
-      /* Tiny LED inside the AUTO switch */
-      #btn-autopop::before {
-        content: "";
-        width: 5px;
-        height: 5px;
-        border-radius: 1px;
-        background: #3a3f46;
-        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
-      }
-      #btn-autopop.auto-on::before {
-        background: #0f380f;
-        box-shadow: 0 0 4px rgba(255, 255, 255, 0.9);
-      }
 
       /* Recessed Dark Screen Bezel */
       .lcd-bezel {
@@ -299,7 +281,7 @@
         overflow: hidden;
       }
 
-      /* UNOBSTRUCTED LIVE VIDEO SURFACE FOR MOBILE/TABLET AUTO-PIP
+      /* UNOBSTRUCTED LIVE VIDEO SURFACE (canvas stream used by FLOAT / PiP)
            Kept at opacity: 1 and z-index: 10 when docked so Android Chrome & iOS Safari
            score it as 100% visible and automatically pop out the floating widget on exit! */
       #hw-widget-video {
@@ -417,60 +399,100 @@
       /* LCD Middle Row: Album Art + Track Marquee + Equalizer */
       .lcd-top {
         display: grid;
-        grid-template-columns: 50px 1fr 56px;
+        grid-template-columns: 52px 1fr 56px;
         gap: 8px;
         align-items: center;
-        height: 50px;
+        height: 52px;
       }
 
+      /* ---- Spinning vinyl record with the YouTube thumbnail as its label ---- */
       .album-art-box {
-        width: 50px;
-        height: 50px;
-        border: 2px solid var(--lcd-ink);
-        border-radius: 4px;
-        overflow: hidden;
+        width: 52px;
+        height: 52px;
         position: relative;
-        background: var(--lcd-bg-dark);
         cursor: pointer;
         flex-shrink: 0;
+        border-radius: 50%;
+        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
       }
-
+      .vinyl {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background:
+          repeating-radial-gradient(
+            circle at 50% 50%,
+            rgba(255, 255, 255, 0.06) 0 1px,
+            transparent 1px 2.4px
+          ),
+          radial-gradient(
+            circle at 50% 50%,
+            #2a2d2a 0 30%,
+            #111311 31%,
+            #191b19 72%,
+            #0a0b0a 100%
+          );
+        box-shadow:
+          0 0 0 1.5px var(--lcd-ink),
+          inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+        animation: vinylSpin 1.8s linear infinite;
+        animation-play-state: paused;
+      }
+      .vinyl.playing {
+        animation-play-state: running;
+      }
+      /* Centre label = the song's thumbnail (spins with the record) */
       #art-thumb-img {
-        width: 100%;
-        height: 100%;
+        position: absolute;
+        left: 22%;
+        top: 22%;
+        width: 56%;
+        height: 56%;
+        border-radius: 50%;
         object-fit: cover;
         display: block;
+        background: var(--lcd-bg-dark);
         filter: grayscale(100%) contrast(175%) sepia(90%) hue-rotate(42deg);
+        box-shadow:
+          0 0 0 1.5px rgba(0, 0, 0, 0.7),
+          0 0 0 3px rgba(255, 255, 255, 0.07);
         transition: filter 0.2s;
       }
       .album-art-box.color-art #art-thumb-img {
         filter: contrast(1.1) saturate(1.15);
       }
-
-      .art-pixel-overlay {
+      .vinyl-hole {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 5px;
+        height: 5px;
+        margin: -2.5px 0 0 -2.5px;
+        border-radius: 50%;
+        background: var(--lcd-bg);
+        box-shadow:
+          inset 0 1px 1px rgba(0, 0, 0, 0.6),
+          0 0 0 1px rgba(0, 0, 0, 0.55);
+      }
+      /* Light reflection stays put while the record turns underneath */
+      .vinyl-sheen {
         position: absolute;
         inset: 0;
-        background: rgba(15, 56, 15, 0.15);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        border-radius: 50%;
         pointer-events: none;
+        background: conic-gradient(
+          from 300deg,
+          transparent 0deg,
+          rgba(255, 255, 255, 0.16) 22deg,
+          transparent 46deg,
+          transparent 180deg,
+          rgba(255, 255, 255, 0.1) 202deg,
+          transparent 226deg
+        );
+        -webkit-mask: radial-gradient(circle, transparent 0 29%, #000 30%);
+        mask: radial-gradient(circle, transparent 0 29%, #000 30%);
       }
-
-      .spin-disc {
-        width: 22px;
-        height: 22px;
-        animation: spinSteps 3s steps(8) infinite;
-        animation-play-state: paused;
-        filter: drop-shadow(0 1px 0 var(--lcd-bg));
-      }
-      .spin-disc.playing {
-        animation-play-state: running;
-      }
-      @keyframes spinSteps {
-        from {
-          transform: rotate(0deg);
-        }
+      @keyframes vinylSpin {
         to {
           transform: rotate(360deg);
         }
@@ -1198,7 +1220,7 @@
 
       @media (prefers-reduced-motion: reduce) {
         .song-title,
-        .spin-disc,
+        .vinyl,
         .status-led.busy,
         .pl-item.playing .pl-item-num.now i {
           animation: none !important;
@@ -1227,7 +1249,7 @@
           height: 34px;
         }
         .lcd-top {
-          grid-template-columns: 46px 1fr 48px;
+          grid-template-columns: 52px 1fr 48px;
         }
       }
     </style>
@@ -1277,14 +1299,6 @@
               <span>MINI</span>
             </button>
             <button
-              class="rim-switch auto-on"
-              id="btn-autopop"
-              onclick="toggleAutoPopMode()"
-              title="Auto-Popout Floating Widget on Browser Exit"
-            >
-              <span id="autopop-label">AUTO:ON</span>
-            </button>
-            <button
               class="rim-switch"
               id="float-btn"
               onclick="popOutPlayer(false)"
@@ -1300,14 +1314,14 @@
 
         <!-- Recessed Backlit LCD Screen -->
         <div class="lcd-bezel retro-contrast" id="lcd-bezel">
-          <!-- 100% Unobstructed Video Surface for Mobile/Tablet Auto-PiP & Scrubber Touch -->
+          <!-- Canvas-stream video surface: shows the LCD and is what FLOAT pops out
+               into OS Picture-in-Picture. No automatic pop-out on tab switch. -->
           <video
             id="hw-widget-video"
             width="460"
             height="250"
             playsinline
             webkit-playsinline
-            autopictureinpicture
           ></video>
 
           <div class="lcd-screen retro-contrast" id="lcd-screen">
@@ -1335,24 +1349,17 @@
                 class="album-art-box"
                 id="album-art-box"
                 onclick="toggleArtMode()"
-                title="Tap to toggle 1-Bit Pixel LCD vs Color Art"
+                title="Tap to toggle 1-bit LCD vs colour label"
               >
-                <img
-                  id="art-thumb-img"
-                  src="https://i.ytimg.com/vi/UqyT8IEBkvY/hqdefault.jpg"
-                  alt="Art"
-                />
-                <div class="art-pixel-overlay">
-                  <svg
-                    class="px-icon spin-disc"
-                    id="spin-disc"
-                    viewBox="0 0 12 12"
-                  >
-                    <path
-                      d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2V1zm1 4v2h2V5H5z"
-                    />
-                  </svg>
+                <div class="vinyl" id="spin-disc">
+                  <img
+                    id="art-thumb-img"
+                    src="https://i.ytimg.com/vi/UqyT8IEBkvY/mqdefault.jpg"
+                    alt=""
+                  />
+                  <span class="vinyl-hole"></span>
                 </div>
+                <span class="vinyl-sheen"></span>
               </div>
 
               <div class="track-info">
@@ -1781,7 +1788,6 @@
       let isDraggingScrubber = false;
       let currentVolume = 80;
       let consecutiveErrorCount = 0;
-      let autoPopEnabled = true;
       let statusFlashText = "128K MP3";
 
       let ytPlayer = null;
@@ -1792,6 +1798,7 @@
 
       let progressTimer = null;
       let eqTimer = null;
+      let frameTimer = null;
       let statusTimeout = null;
       let currentEqLevels = [2, 4, 6, 3, 5, 7, 4, 2];
 
@@ -1804,6 +1811,47 @@
       let stallTimer = null;
       let stallRetrySeq = -1;
       const STALL_TIMEOUT_MS = 15000;
+
+      /* =========================================================
+           SAVED QUEUE — links you add are kept in localStorage so they
+           are still there next time (no need to paste them again).
+        ========================================================= */
+      const QUEUE_STORAGE_KEY = "y2k-mp3:queue";
+      let saveQueueTimer = null;
+      let restoredTrackCount = -1; // -1 = nothing saved yet (first visit)
+
+      function loadSavedQueue() {
+        try {
+          const saved = parseSavedQueue(
+            window.localStorage.getItem(QUEUE_STORAGE_KEY),
+          );
+          if (saved) {
+            playlist = saved.tracks;
+            currentIndex = saved.currentIndex;
+            restoredTrackCount = saved.tracks.length;
+          }
+        } catch (e) {
+          // Storage blocked (private mode / disabled): keep the defaults.
+        }
+      }
+
+      function saveQueueNow() {
+        clearTimeout(saveQueueTimer);
+        saveQueueTimer = null;
+        try {
+          window.localStorage.setItem(
+            QUEUE_STORAGE_KEY,
+            serializeQueue(playlist, currentIndex),
+          );
+        } catch (e) {}
+      }
+
+      function scheduleSaveQueue() {
+        clearTimeout(saveQueueTimer);
+        saveQueueTimer = setTimeout(saveQueueNow, 300);
+      }
+
+      loadSavedQueue();
 
       /* =========================================================
            4. HARDWARE INITIALIZATION & TOUCH-DRAG ANYWHERE ENGINE
@@ -1870,7 +1918,7 @@
         lcdFlash(`VOL ${currentVolume}%`);
       }
 
-      function updateEqualizer() {
+      function updateEqualizer(render = true) {
         const eq = $id("eq-visualizer");
         if (!eq) return;
         const cols = eq.querySelectorAll(".eq-col");
@@ -1882,7 +1930,7 @@
             seg.classList.toggle("on", idx < activeCount);
           });
         });
-        renderHardwareUIFrame();
+        if (render) renderHardwareUIFrame();
       }
 
       function lcdFlash(msg, isBusy = false) {
@@ -2018,8 +2066,9 @@
         ytPlayer.setVolume(currentVolume);
         updateLCDDisplay();
         renderPlaylistUI();
-        if (playlist[0]) loadCanvasArt(playlist[0].id);
-        playlist.forEach((t) => fetchTrackMeta(t));
+        if (playlist[currentIndex]) loadCanvasArt(playlist[currentIndex].id);
+        // Saved tracks already have names; only look up placeholders.
+        playlist.filter(needsMetadata).forEach((t) => fetchTrackMeta(t));
         renderHardwareUIFrame();
       }
 
@@ -2362,7 +2411,7 @@
         if (artistEl) artistEl.textContent = track.artist;
         if (idxEl) idxEl.textContent = `${num}/${tot}`;
         if (thumbImg)
-          thumbImg.src = `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+          thumbImg.src = `https://i.ytimg.com/vi/${track.id}/mqdefault.jpg`;
         updateMediaSessionState();
         renderHardwareUIFrame();
       }
@@ -2370,12 +2419,15 @@
       function startLoops() {
         stopLoops();
         progressTimer = setInterval(updateProgressUI, 250);
-        eqTimer = setInterval(updateEqualizer, 125);
+        eqTimer = setInterval(() => updateEqualizer(false), 125);
+        // ~25 fps canvas redraw so the vinyl spins smoothly.
+        frameTimer = setInterval(renderHardwareUIFrame, 40);
       }
 
       function stopLoops() {
         clearInterval(progressTimer);
         clearInterval(eqTimer);
+        clearInterval(frameTimer);
       }
 
       function updateProgressUI() {
@@ -2811,6 +2863,9 @@
       }
 
       function renderPlaylistUI() {
+        // Every queue change (add, remove, clear, rename, current song)
+        // passes through here, so this is where the queue gets saved.
+        scheduleSaveQueue();
         const container = $id("playlist-list");
         const countEl = $id("pl-count");
         if (countEl) countEl.textContent = playlist.length;
@@ -3142,7 +3197,6 @@
           popOutPlayer,
           dockPlayerBack,
           toggleCompactWidget,
-          toggleAutoPopMode,
           playTrack,
           removeTrack,
           setHardwareVolume,
@@ -3157,7 +3211,7 @@
           canvasArtLoaded = true;
           renderHardwareUIFrame();
         };
-        canvasArtImg.src = `https://wsrv.nl/?url=https://i.ytimg.com/vi/${videoId}/hqdefault.jpg&w=120&h=120&fit=cover`;
+        canvasArtImg.src = `https://wsrv.nl/?url=https://i.ytimg.com/vi/${videoId}/mqdefault.jpg&w=160&h=160&fit=cover`;
       }
 
       /* ---------- Canvas sizing ----------
@@ -3520,54 +3574,140 @@
         ctx.restore();
       }
 
+      /* Vinyl record: black grooved disc, the song thumbnail as a round centre
+         label, spindle hole, and a fixed light reflection. The disc + label
+         rotate together (one turn per VINYL_TURN_MS) while music plays and
+         hold their angle when paused. */
+      const VINYL_TURN_MS = 1800;
+      let vinylAngle = 0;
+      let vinylLastTs = 0;
+
       function drawLCDArt(ctx, x, y, size, t, st) {
         const ink = t.lcdInk;
+        const cx = x + size / 2;
+        const cy = y + size / 2;
+        const r = size / 2 - 1;
+        const TAU = Math.PI * 2;
+
+        if (isPlaying && vinylLastTs) {
+          const dt = Math.min(250, Math.max(0, st.now - vinylLastTs));
+          vinylAngle = (vinylAngle + (dt / VINYL_TURN_MS) * TAU) % TAU;
+        }
+        vinylLastTs = st.now;
+
+        // Disc body with a soft drop shadow.
         ctx.save();
-        roundRectPath(ctx, x, y, size, size, 4);
-        ctx.fillStyle = t.lcdBgDark;
+        ctx.shadowColor = "rgba(0,0,0,0.35)";
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1.5;
+        const body = ctx.createRadialGradient(cx, cy, r * 0.3, cx, cy, r);
+        body.addColorStop(0, "#232623");
+        body.addColorStop(0.7, "#171917");
+        body.addColorStop(1, "#0a0b0a");
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, TAU);
+        ctx.fillStyle = body;
         ctx.fill();
-        ctx.clip();
+        ctx.restore();
+
+        // Grooves.
+        ctx.lineWidth = 0.6;
+        let ring = 0;
+        for (let gr = r * 0.62; gr < r * 0.95; gr += 1.7, ring++) {
+          ctx.strokeStyle = `rgba(255,255,255,${ring % 3 === 0 ? 0.1 : 0.045})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, gr, 0, TAU);
+          ctx.stroke();
+        }
+
+        // Centre label = rotating thumbnail.
+        const lr = r * 0.56;
         const hasArt = canvasArtLoaded && playlist.length > 0;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, lr, 0, TAU);
+        ctx.clip();
+        ctx.translate(cx, cy);
+        ctx.rotate(vinylAngle);
+        ctx.fillStyle = t.lcdBgDark;
+        ctx.fillRect(-lr, -lr, lr * 2, lr * 2);
         if (hasArt) {
           try {
             if (showColorArt) {
-              ctx.drawImage(canvasArtImg, x, y, size, size);
+              ctx.drawImage(canvasArtImg, -lr, -lr, lr * 2, lr * 2);
             } else {
-              // Two-tone "LCD print": greyscale, tinted to the backlight,
-              // with the darkest pixels pulled to the ink colour.
-              // Multiply by the lighter LCD colour, lift the shadows to the
-              // darker one: works for dark-on-light and light-on-dark skins.
+              // Two-tone "LCD print". Multiply by the lighter LCD colour, lift
+              // shadows to the darker one: works for every skin.
               const inkIsLight = hexLuma(ink) > hexLuma(t.lcdBg);
               ctx.filter = "grayscale(1) contrast(1.5)";
-              ctx.drawImage(canvasArtImg, x, y, size, size);
+              ctx.drawImage(canvasArtImg, -lr, -lr, lr * 2, lr * 2);
               ctx.filter = "none";
               ctx.globalCompositeOperation = "multiply";
               ctx.fillStyle = inkIsLight ? ink : t.lcdBg;
-              ctx.fillRect(x, y, size, size);
+              ctx.fillRect(-lr, -lr, lr * 2, lr * 2);
               ctx.globalCompositeOperation = "lighten";
               ctx.fillStyle = inkIsLight ? t.lcdBg : ink;
-              ctx.fillRect(x, y, size, size);
+              ctx.fillRect(-lr, -lr, lr * 2, lr * 2);
               ctx.globalCompositeOperation = "source-over";
             }
           } catch (e) {}
+        } else {
+          // Blank label: plain backlight colour with a printed ring + marker
+          // so the rotation is still visible.
+          ctx.fillStyle = t.lcdBg;
+          ctx.fillRect(-lr, -lr, lr * 2, lr * 2);
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(0, 0, lr * 0.7, 0, TAU);
+          ctx.stroke();
+          ctx.fillStyle = ink;
+          ctx.fillRect(-1, -lr * 0.95, 2, lr * 0.35);
         }
-        // Spinning disc badge (steps like the HTML version).
-        const step = isPlaying ? Math.floor(st.now / 375) % 8 : 0;
-        ctx.fillStyle = "rgba(15,56,15,0.12)";
-        ctx.fillRect(x, y, size, size);
-        drawIcon(
-          ctx,
-          "disc",
-          x + size / 2,
-          y + size / 2,
-          size * 0.42,
-          hasArt ? "rgba(255,255,255,0.85)" : ink,
-          (step * Math.PI) / 4,
-        );
         ctx.restore();
+
+        // Label edge, spindle hole.
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "rgba(0,0,0,0.7)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, lr, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1.6, r * 0.09), 0, TAU);
+        ctx.fillStyle = t.lcdBg;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.55)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Fixed light reflection on the grooves (doesn't rotate).
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, TAU);
+        ctx.arc(cx, cy, lr + 1, 0, TAU, true);
+        ctx.clip();
+        [
+          [-2.2, 0.16],
+          [0.95, 0.1],
+        ].forEach(([start, alpha]) => {
+          const g = ctx.createRadialGradient(cx, cy, lr, cx, cy, r);
+          g.addColorStop(0, `rgba(255,255,255,${alpha * 0.4})`);
+          g.addColorStop(0.6, `rgba(255,255,255,${alpha})`);
+          g.addColorStop(1, `rgba(255,255,255,${alpha * 0.3})`);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, start, start + 0.42);
+          ctx.closePath();
+          ctx.fillStyle = g;
+          ctx.fill();
+        });
+        ctx.restore();
+
+        // Rim in LCD ink so the record reads on every skin.
         ctx.strokeStyle = ink;
-        ctx.lineWidth = 2;
-        roundRectPath(ctx, x + 1, y + 1, size - 2, size - 2, 4);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, TAU);
         ctx.stroke();
       }
 
@@ -3864,35 +4004,8 @@
             navigator.mediaSession.setActionHandler(action, fn);
           } catch (e) {}
         }
-
-        // Only register custom enterpictureinpicture handler on Desktop Document-PiP browsers
-        // OR call synchronous requestPictureInPicture so Android/iOS Auto-PiP never gets blocked!
-        try {
-          navigator.mediaSession.setActionHandler(
-            "enterpictureinpicture",
-            () => {
-              if (!autoPopEnabled) return;
-              popOutPlayer(true);
-            },
-          );
-        } catch (e) {}
-      }
-
-      function toggleAutoPopMode() {
-        autoPopEnabled = !autoPopEnabled;
-        const btn = $id("btn-autopop");
-        const lbl = $id("autopop-label");
-        if (btn) btn.classList.toggle("auto-on", autoPopEnabled);
-        if (lbl) lbl.textContent = autoPopEnabled ? "AUTO:ON" : "AUTO:OFF";
-        if (hwVideo) {
-          if (autoPopEnabled) {
-            hwVideo.setAttribute("autopictureinpicture", "");
-            hwVideo.disablePictureInPicture = false;
-          } else {
-            hwVideo.removeAttribute("autopictureinpicture");
-          }
-        }
-        lcdFlash(autoPopEnabled ? "AUTO WIDGET ON" : "AUTO WIDGET OFF");
+        // No "enterpictureinpicture" handler: the player only floats when the
+        // user taps FLOAT, never automatically when leaving the tab.
       }
 
       function updateFloatBtnUI(isFloating) {
@@ -4086,15 +4199,10 @@
         if (!isAutoTrigger) lcdFlash("FLOAT NOT SUPPORTED");
       }
 
-      // Switch Canvas to Full 2000s Hardware Player mode the instant user exits browser on Phone/Tablet
+      // Re-render when the tab is hidden/shown (the canvas switches between the
+      // LCD view and the full hardware frame used while floating).
       document.addEventListener("visibilitychange", () => {
         renderHardwareUIFrame();
-        if (document.visibilityState === "hidden" && autoPopEnabled) {
-          ensureSyncVideoStream();
-          if (!pipWindow && !document.pictureInPictureElement) {
-            popOutPlayer(true);
-          }
-        }
       });
 
       // Arm the video stream in the capture phase on first touch/click anywhere
@@ -4118,9 +4226,16 @@
       initTouchDraggableWidget();
       updateEqualizer();
       renderPlaylistUI();
+      updateLCDDisplay();
+      if (playlist[currentIndex]) loadCanvasArt(playlist[currentIndex].id);
+      if (restoredTrackCount > 0) {
+        lcdFlash(`RESTORED ${restoredTrackCount} TRACKS`);
+      }
       setupMediaSessionHandlers();
       bindScrubberEventsToDoc(document);
       renderHardwareUIFrame();
+      // Flush a pending save if the page is closed right after a change.
+      window.addEventListener("pagehide", saveQueueNow);
 
       // Redraw the canvas LCD once the pixel font is ready and whenever the
       // on-screen LCD changes size, so the overlay stays crisp and unstretched.
