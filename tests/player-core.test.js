@@ -1,0 +1,277 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  parseBulkInput,
+  extractSeedFromMixId,
+  looksLikeYouTubePaste,
+  parseTrackTitle,
+  formatTime,
+  shadeHex,
+  indexAfterRemoval,
+  nextIndex,
+  prevIndex,
+  nextPlayableIndex,
+  shuffled,
+  pickShuffleNext,
+} = require("../player-core.js");
+
+const ID = "dQw4w9WgXcQ";
+const ID2 = "UqyT8IEBkvY";
+
+test("parseBulkInput: common YouTube URL shapes", () => {
+  const urls = [
+    `https://www.youtube.com/watch?v=${ID}`,
+    `https://youtu.be/${ID}?si=abc`,
+    `https://www.youtube.com/shorts/${ID}`,
+    `https://www.youtube.com/embed/${ID}`,
+    `https://www.youtube.com/live/${ID}`,
+    `https://music.youtube.com/watch?v=${ID}&feature=share`,
+    `https://www.youtube.com/watch?app=desktop&v=${ID}`,
+  ];
+  for (const url of urls) {
+    assert.deepEqual(
+      parseBulkInput(url),
+      { videoIds: [ID], playlists: [] },
+      url,
+    );
+  }
+});
+
+test("parseBulkInput: watch URL with a radio mix keeps both video and list", () => {
+  const out = parseBulkInput(
+    `https://www.youtube.com/watch?v=${ID}&list=RD${ID}&start_radio=1`,
+  );
+  assert.deepEqual(out.videoIds, [ID]);
+  assert.deepEqual(out.playlists, [{ listId: `RD${ID}`, seedId: ID }]);
+});
+
+test("parseBulkInput: playlist URL without a video", () => {
+  const out = parseBulkInput(
+    "https://youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI",
+  );
+  assert.deepEqual(out.videoIds, []);
+  assert.deepEqual(out.playlists, [
+    { listId: "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", seedId: null },
+  ]);
+});
+
+test("parseBulkInput: de-duplicates across separators", () => {
+  const out = parseBulkInput(
+    `https://youtu.be/${ID}, https://www.youtube.com/watch?v=${ID}\n"https://youtu.be/${ID2}"`,
+  );
+  assert.deepEqual(out.videoIds, [ID, ID2]);
+});
+
+test("parseBulkInput: clean list of bare IDs is accepted", () => {
+  const out = parseBulkInput(`${ID} ${ID2}\nRD${ID}`);
+  assert.deepEqual(out.videoIds, [ID, ID2]);
+  assert.deepEqual(out.playlists, [{ listId: `RD${ID}`, seedId: ID }]);
+});
+
+test("parseBulkInput: regression — 11-letter words in free text are not tracks", () => {
+  const out = parseBulkInput(
+    `check this out https://youtu.be/${ID} really interesting information`,
+  );
+  assert.deepEqual(out, { videoIds: [ID], playlists: [] });
+});
+
+test("parseBulkInput: plain lowercase 11-letter word alone is rejected", () => {
+  assert.deepEqual(parseBulkInput("information"), {
+    videoIds: [],
+    playlists: [],
+  });
+});
+
+test("parseBulkInput: empty / junk input", () => {
+  assert.deepEqual(parseBulkInput(""), { videoIds: [], playlists: [] });
+  assert.deepEqual(parseBulkInput(null), { videoIds: [], playlists: [] });
+  assert.deepEqual(parseBulkInput("hello world"), {
+    videoIds: [],
+    playlists: [],
+  });
+});
+
+test("parseBulkInput: 'v=' only counts as a query parameter", () => {
+  // "rev=" must not be read as "v=".
+  assert.deepEqual(
+    parseBulkInput(`https://example.com/?rev=${ID}`).videoIds,
+    [],
+  );
+});
+
+test("extractSeedFromMixId", () => {
+  assert.equal(extractSeedFromMixId(`RD${ID}`), ID);
+  assert.equal(extractSeedFromMixId(`RDAMVM${ID}`), ID);
+  assert.equal(extractSeedFromMixId(`RDEM${ID}`), ID);
+  assert.equal(extractSeedFromMixId("RDCMUCabcdefghijklmnopqrstuv"), null);
+  assert.equal(
+    extractSeedFromMixId("PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"),
+    null,
+  );
+  assert.equal(extractSeedFromMixId(""), null);
+  assert.equal(extractSeedFromMixId(null), null);
+});
+
+test("looksLikeYouTubePaste", () => {
+  assert.equal(looksLikeYouTubePaste(`https://youtu.be/${ID}`), true);
+  assert.equal(
+    looksLikeYouTubePaste(`https://youtube.com/watch?v=${ID}`),
+    true,
+  );
+  assert.equal(looksLikeYouTubePaste("foo?list=PL123"), true);
+  assert.equal(looksLikeYouTubePaste(` ${ID} `), true);
+  assert.equal(looksLikeYouTubePaste("information"), false);
+  assert.equal(looksLikeYouTubePaste("just some notes"), false);
+  assert.equal(looksLikeYouTubePaste(""), false);
+});
+
+test("parseTrackTitle", () => {
+  assert.deepEqual(
+    parseTrackTitle(
+      "Bruno Mars - 24K Magic (Official Music Video)",
+      "Bruno Mars",
+    ),
+    { artist: "BRUNO MARS", title: "24K MAGIC" },
+  );
+  assert.deepEqual(parseTrackTitle("A - B - C [Official Audio]", "x"), {
+    artist: "A",
+    title: "B - C",
+  });
+  assert.deepEqual(parseTrackTitle("Sandstorm", "Darude"), {
+    artist: "DARUDE",
+    title: "SANDSTORM",
+  });
+  assert.deepEqual(parseTrackTitle("Untitled", undefined), {
+    artist: "YOUTUBE",
+    title: "UNTITLED",
+  });
+});
+
+test("formatTime", () => {
+  assert.equal(formatTime(0), "00:00");
+  assert.equal(formatTime(undefined), "00:00");
+  assert.equal(formatTime(NaN), "00:00");
+  assert.equal(formatTime(-5), "00:00");
+  assert.equal(formatTime(59.9), "00:59");
+  assert.equal(formatTime(226), "03:46");
+  assert.equal(formatTime(3725), "62:05");
+});
+
+test("shadeHex", () => {
+  assert.equal(shadeHex("#808080", 0), "#808080");
+  assert.equal(shadeHex("#ffffff", 50), "#ffffff");
+  assert.equal(shadeHex("#000000", -50), "#000000");
+  assert.equal(shadeHex("#000000", 100), "#ffffff");
+  assert.equal(shadeHex("#102030", 10), "#2a3a4a");
+});
+
+test("indexAfterRemoval: keeps the playing song selected", () => {
+  // queue [A,B,C,D], playing C (2)
+  assert.equal(indexAfterRemoval(2, 0, 3), 1); // remove A -> C is now index 1
+  assert.equal(indexAfterRemoval(2, 3, 3), 2); // remove D -> unchanged
+  assert.equal(indexAfterRemoval(2, 2, 3), 2); // remove C -> D slides in
+  assert.equal(indexAfterRemoval(3, 3, 3), 2); // remove last current -> new last
+  assert.equal(indexAfterRemoval(0, 0, 0), 0); // emptied
+});
+
+test("nextIndex / prevIndex wrap around", () => {
+  assert.equal(nextIndex(0, 4, false), 1);
+  assert.equal(nextIndex(3, 4, false), 0);
+  assert.equal(prevIndex(0, 4), 3);
+  assert.equal(prevIndex(2, 4), 1);
+  assert.equal(nextIndex(0, 0, false), 0);
+  assert.equal(prevIndex(0, 0), 0);
+});
+
+test("nextIndex shuffle never repeats the current track and covers the rest", () => {
+  const seen = new Set();
+  for (const r of [0, 0.2, 0.4, 0.6, 0.8, 0.999]) {
+    const idx = nextIndex(2, 5, true, () => r);
+    assert.notEqual(idx, 2);
+    assert.ok(idx >= 0 && idx < 5);
+    seen.add(idx);
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 3, 4]);
+  // Single-track queue in shuffle just stays put.
+  assert.equal(
+    nextIndex(0, 1, true, () => 0.5),
+    0,
+  );
+});
+
+test("nextPlayableIndex walks the queue and skips unplayable tracks", () => {
+  assert.equal(nextPlayableIndex(0, 4), 1);
+  assert.equal(nextPlayableIndex(3, 4), 0);
+  const bad = new Set([1, 2]);
+  assert.equal(
+    nextPlayableIndex(0, 4, (i) => !bad.has(i)),
+    3,
+  );
+  assert.equal(
+    nextPlayableIndex(3, 4, (i) => !bad.has(i)),
+    0,
+  );
+  // Only the current track is playable -> replay it.
+  assert.equal(
+    nextPlayableIndex(0, 3, (i) => i === 0),
+    0,
+  );
+  // Nothing playable at all.
+  assert.equal(
+    nextPlayableIndex(0, 3, () => false),
+    -1,
+  );
+  assert.equal(nextPlayableIndex(0, 0), -1);
+  // Single track queue loops onto itself.
+  assert.equal(nextPlayableIndex(0, 1), 0);
+});
+
+test("shuffled is a permutation", () => {
+  const src = ["a", "b", "c", "d", "e"];
+  const out = shuffled(src, () => 0.3);
+  assert.deepEqual([...out].sort(), src);
+  assert.deepEqual(src, ["a", "b", "c", "d", "e"]); // input untouched
+});
+
+test("pickShuffleNext plays every song once before repeating", () => {
+  const ids = ["a", "b", "c", "d", "e"];
+  let rnd = 0.137;
+  const random = () => (rnd = (rnd * 9301 + 0.49297) % 1);
+  let current = "a";
+  let bag = [];
+  const played = [];
+  for (let i = 0; i < 4; i++) {
+    ({ id: current, bag } = pickShuffleNext(ids, current, bag, random));
+    played.push(current);
+  }
+  // The 4 other songs, each exactly once, never the starting song.
+  assert.deepEqual([...played].sort(), ["b", "c", "d", "e"]);
+  // Next round refills and still never repeats the song just played.
+  const next = pickShuffleNext(ids, current, bag, random);
+  assert.notEqual(next.id, current);
+});
+
+test("pickShuffleNext adapts to queue edits and unplayable songs", () => {
+  // Bag mentions a removed song ("x") and a failed one ("c").
+  const out = pickShuffleNext(
+    ["a", "b", "c"],
+    "a",
+    ["x", "c", "b"],
+    Math.random,
+    (id) => id !== "c",
+  );
+  assert.deepEqual(out, { id: "b", bag: [] });
+  // Newly added songs join when the bag refills.
+  const refill = pickShuffleNext(["a", "b", "n"], "b", [], () => 0);
+  assert.ok(["a", "n"].includes(refill.id));
+  assert.deepEqual([refill.id, ...refill.bag].sort(), ["a", "n"]);
+  // Only the current song is playable -> stay on it; nothing -> null.
+  assert.equal(
+    pickShuffleNext(["a", "b"], "a", [], Math.random, (id) => id === "a").id,
+    "a",
+  );
+  assert.equal(
+    pickShuffleNext(["a", "b"], "a", [], Math.random, () => false).id,
+    null,
+  );
+});
