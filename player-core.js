@@ -1,0 +1,259 @@
+/* =========================================================
+     Y2K POCKET MP3 — PURE CORE LOGIC
+     DOM-free helpers shared by index.html (as browser globals)
+     and the Node test suite (as a CommonJS module).
+   ========================================================= */
+(function (root) {
+  "use strict";
+
+  const VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+  const LIST_ID_RE = /^(?:PL|RD|OLAK5uy_|UU|FL)[a-zA-Z0-9_-]{10,}$/;
+
+  function isVideoId(value) {
+    return typeof value === "string" && VIDEO_ID_RE.test(value);
+  }
+
+  /* A bare 11-char token is only treated as a video ID when it doesn't look
+     like an ordinary word (e.g. "information", "interesting"). Real IDs are
+     random base64 and almost always contain a digit, uppercase letter, "-" or "_". */
+  function looksLikeBareVideoId(token) {
+    return isVideoId(token) && !/^[a-z]+$/.test(token);
+  }
+
+  function extractSeedFromMixId(listId) {
+    if (!listId) return null;
+    const prefixes = ["RDAMVM", "RDCMUC", "RDGMEM", "RDMM", "RDEM", "RD"];
+    for (const p of prefixes) {
+      if (listId.startsWith(p)) {
+        const candidate = listId.slice(p.length);
+        if (isVideoId(candidate)) {
+          return candidate;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* Parses pasted text into unique video IDs and playlist/mix IDs.
+     URLs are always honoured. Bare IDs are only accepted when the paste is a
+     clean list (every token is a URL or an ID), so free text such as
+     "check this out <url> really interesting" doesn't add bogus tracks. */
+  function parseBulkInput(rawText) {
+    if (!rawText) return { videoIds: [], playlists: [] };
+    const videoIds = [];
+    const playlists = [];
+    const seenVideos = new Set();
+    const seenLists = new Set();
+    const bareVideoIds = [];
+    const bareLists = [];
+    let hasNoise = false;
+
+    const addVideo = (id) => {
+      if (!seenVideos.has(id)) {
+        seenVideos.add(id);
+        videoIds.push(id);
+      }
+    };
+    const addList = (listId, seedId) => {
+      if (!seenLists.has(listId)) {
+        seenLists.add(listId);
+        playlists.push({ listId, seedId });
+      }
+    };
+
+    const tokens = String(rawText)
+      .split(/[\s,\n\r"'<>]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    for (const token of tokens) {
+      const listMatch = token.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+      const vMatch = token.match(
+        /(?:[?&]v=|youtu\.be\/|shorts\/|embed\/|live\/)([a-zA-Z0-9_-]{11})/,
+      );
+
+      if (listMatch) {
+        const listId = listMatch[1];
+        addList(listId, vMatch ? vMatch[1] : extractSeedFromMixId(listId));
+        if (vMatch) addVideo(vMatch[1]);
+        continue;
+      }
+
+      if (vMatch) {
+        addVideo(vMatch[1]);
+        continue;
+      }
+
+      if (LIST_ID_RE.test(token)) {
+        bareLists.push(token);
+      } else if (looksLikeBareVideoId(token)) {
+        bareVideoIds.push(token);
+      } else {
+        hasNoise = true;
+      }
+    }
+
+    if (!hasNoise) {
+      bareVideoIds.forEach(addVideo);
+      bareLists.forEach((listId) =>
+        addList(listId, extractSeedFromMixId(listId)),
+      );
+    }
+
+    return { videoIds, playlists };
+  }
+
+  /* Heuristic used by the global paste-anywhere handler. */
+  function looksLikeYouTubePaste(text) {
+    if (!text) return false;
+    const trimmed = String(text).trim();
+    return (
+      /youtu\.?be/i.test(trimmed) ||
+      /[?&]list=/.test(trimmed) ||
+      looksLikeBareVideoId(trimmed)
+    );
+  }
+
+  /* Splits a YouTube title like "Artist - Song (Official Video)" into parts. */
+  function parseTrackTitle(rawTitle, authorName) {
+    const clean = (s) =>
+      s
+        .replace(/\(Official.*?\)|\[Official.*?\]/gi, "")
+        .trim()
+        .toUpperCase();
+    const title = String(rawTitle || "");
+    if (title.includes(" - ")) {
+      const parts = title.split(" - ");
+      return {
+        artist: parts[0].trim().toUpperCase(),
+        title: clean(parts.slice(1).join(" - ")),
+      };
+    }
+    return {
+      artist: String(authorName || "YOUTUBE").toUpperCase(),
+      title: clean(title),
+    };
+  }
+
+  function formatTime(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function shadeHex(color, percent) {
+    const num = parseInt(String(color).replace("#", ""), 16);
+    const amt = Math.round(2.55 * percent);
+    const clamp = (v) => Math.max(0, Math.min(255, v));
+    const R = clamp((num >> 16) + amt);
+    const G = clamp(((num >> 8) & 0x00ff) + amt);
+    const B = clamp((num & 0x0000ff) + amt);
+    return (
+      "#" + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1)
+    );
+  }
+
+  /* Where the "current track" pointer should land after removing a row.
+     - removed above current  -> shift up by one (same song stays selected)
+     - removed the current one -> the next song slides into its slot
+       (or the new last song if the removed one was last)
+     - removed below current  -> unchanged */
+  function indexAfterRemoval(currentIndex, removedIndex, newLength) {
+    if (newLength <= 0) return 0;
+    if (removedIndex < currentIndex) return currentIndex - 1;
+    if (removedIndex === currentIndex) {
+      return Math.min(currentIndex, newLength - 1);
+    }
+    return currentIndex;
+  }
+
+  function nextIndex(currentIndex, length, shuffle, random) {
+    if (length <= 0) return 0;
+    if (shuffle && length > 1) {
+      const rand = random || Math.random;
+      // Pick uniformly among the other tracks (never the current one).
+      const offset = 1 + Math.floor(rand() * (length - 1));
+      return (currentIndex + offset) % length;
+    }
+    return (currentIndex + 1) % length;
+  }
+
+  function prevIndex(currentIndex, length) {
+    if (length <= 0) return 0;
+    return (currentIndex - 1 + length) % length;
+  }
+
+  /* Next index in queue order, skipping tracks for which isPlayable(i) is
+     false (e.g. embed-restricted videos). Returns -1 when nothing else in the
+     queue is playable. */
+  function nextPlayableIndex(currentIndex, length, isPlayable) {
+    if (length <= 0) return -1;
+    const ok = isPlayable || (() => true);
+    for (let step = 1; step <= length; step++) {
+      const idx = (currentIndex + step) % length;
+      if (idx === currentIndex && step < length) continue;
+      if (ok(idx)) return idx;
+    }
+    return -1;
+  }
+
+  function shuffled(items, random) {
+    const rand = random || Math.random;
+    const arr = items.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  /* "Shuffle bag": every playable track is played once, in random order,
+     before any track repeats. Works on track IDs so the bag survives tracks
+     being added/removed/reordered.
+       ids        – current queue IDs (unique)
+       currentId  – ID now playing (never picked next, unless it's the only one)
+       bag        – IDs still to play this round (from the previous call)
+     Returns { id, bag } where id is null if nothing is playable. */
+  function pickShuffleNext(ids, currentId, bag, random, isPlayableId) {
+    const ok = isPlayableId || (() => true);
+    const live = new Set(ids);
+    let remaining = (bag || []).filter(
+      (id) => live.has(id) && id !== currentId && ok(id),
+    );
+    if (remaining.length === 0) {
+      remaining = shuffled(
+        ids.filter((id) => id !== currentId && ok(id)),
+        random,
+      );
+    }
+    if (remaining.length === 0) {
+      return { id: currentId && ok(currentId) ? currentId : null, bag: [] };
+    }
+    return { id: remaining[0], bag: remaining.slice(1) };
+  }
+
+  const api = {
+    isVideoId,
+    looksLikeBareVideoId,
+    extractSeedFromMixId,
+    parseBulkInput,
+    looksLikeYouTubePaste,
+    parseTrackTitle,
+    formatTime,
+    shadeHex,
+    indexAfterRemoval,
+    nextIndex,
+    prevIndex,
+    nextPlayableIndex,
+    shuffled,
+    pickShuffleNext,
+  };
+
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  } else {
+    root.PlayerCore = api;
+    Object.assign(root, api);
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this);
