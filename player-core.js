@@ -34,6 +34,61 @@
     return null;
   }
 
+  /* ---------- Shareable queue links ----------
+     A queue travels inside the link itself (no server):
+       https://.../pocket-mp3-player/#share=1.<id><id><id>...
+     "1." is the format version; video IDs are always 11 characters, so
+     they are simply written one after another. */
+  const SHARE_VERSION = "1";
+  const MAX_SHARED_TRACKS = 500;
+  const SHARE_RE = /[#?&]share=(\d+)\.([A-Za-z0-9_-]+)/;
+
+  function encodeShareIds(ids) {
+    const seen = new Set();
+    const list = [];
+    (Array.isArray(ids) ? ids : []).forEach((id) => {
+      if (isVideoId(id) && !seen.has(id) && list.length < MAX_SHARED_TRACKS) {
+        seen.add(id);
+        list.push(id);
+      }
+    });
+    return list.length ? `${SHARE_VERSION}.${list.join("")}` : "";
+  }
+
+  function decodeShareIds(version, body) {
+    if (String(version) !== SHARE_VERSION) return [];
+    const text = String(body || "");
+    const seen = new Set();
+    const out = [];
+    for (
+      let i = 0;
+      i + 11 <= text.length && out.length < MAX_SHARED_TRACKS;
+      i += 11
+    ) {
+      const id = text.slice(i, i + 11);
+      if (isVideoId(id) && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+    return out;
+  }
+
+  /* Video IDs from a share link anywhere in `text` ([] if none). */
+  function parseShareLink(text) {
+    const m = String(text || "").match(SHARE_RE);
+    return m ? decodeShareIds(m[1], m[2]) : [];
+  }
+
+  /* Link for `ids`, based on the player's own address `base` (any old
+     #hash / ?query dropped). "" when there is nothing to share. */
+  function buildShareLink(base, ids) {
+    const payload = encodeShareIds(ids);
+    if (!payload) return "";
+    const clean = String(base || "").replace(/[?#].*$/, "");
+    return `${clean}#share=${payload}`;
+  }
+
   /* Parses pasted text into unique video IDs and playlist/mix IDs.
      URLs are always honoured. Bare IDs are only accepted when the paste is a
      clean list (every token is a URL or an ID), so free text such as
@@ -67,6 +122,11 @@
       .filter(Boolean);
 
     for (const token of tokens) {
+      if (SHARE_RE.test(token)) {
+        // A shared Y2K MP3 queue link.
+        parseShareLink(token).forEach(addVideo);
+        continue;
+      }
       const listMatch = token.match(/[?&]list=([a-zA-Z0-9_-]+)/);
       const vMatch = token.match(
         /(?:[?&]v=|youtu\.be\/|shorts\/|embed\/|live\/)([a-zA-Z0-9_-]{11})/,
@@ -853,6 +913,10 @@
     extractSeedFromMixId,
     parseBulkInput,
     looksLikeYouTubePaste,
+    encodeShareIds,
+    parseShareLink,
+    buildShareLink,
+    MAX_SHARED_TRACKS,
     parseTrackTitle,
     formatTime,
     shadeHex,

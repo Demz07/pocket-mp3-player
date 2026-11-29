@@ -2981,6 +2981,18 @@
             <span>VOLUME</span>
             <div class="vol-bars" id="vol-bars"></div>
             <button
+              class="action-btn share-btn"
+              id="btn-share"
+              style="flex: 0; padding: 2px 6px"
+              onclick="shareQueue()"
+              title="Share this queue as a link - anyone who opens it gets these songs"
+            >
+              <svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M8 1h3v3H8V3L5 5v2l3 2V8h3v3H8v-1L4 8H1V4h3l4-2V1z" />
+              </svg>
+              <span>SHARE</span>
+            </button>
+            <button
               class="action-btn"
               style="flex: 0; padding: 2px 6px"
               onclick="clearPlaylist()"
@@ -4483,6 +4495,13 @@
         }
 
         input.value = "";
+        await importTracks(videoIds, playlists);
+      }
+
+      /* Adds songs (and opens playlists) through the import progress panel.
+         opts.shared: songs from a share link - never interrupt what is
+         playing; on an empty queue just get the first song ready. */
+      async function importTracks(videoIds, playlists, opts = {}) {
         const job = beginImport();
         try {
           const wasEmpty = playlist.length === 0;
@@ -4507,7 +4526,12 @@
           updateLCDDisplay();
           renderImportProgress();
 
-          if (wasEmpty && playlist.length > 0) {
+          if (opts.shared) {
+            if (wasEmpty && playlist.length > 0) {
+              playTrack(0, { autoplay: false });
+            }
+            scheduleSaveQueue();
+          } else if (wasEmpty && playlist.length > 0) {
             playTrack(0);
           } else if (newDirectTracks.length === 1 && playlists.length === 0) {
             playTrack(playlist.length - 1);
@@ -4523,6 +4547,116 @@
           endImport(job);
         }
       }
+
+      /* ---------- Share the queue as a link ---------- */
+      function playerBaseUrl() {
+        return window.location.href.replace(/[?#].*$/, "");
+      }
+
+      function currentShareLink() {
+        return buildShareLink(
+          playerBaseUrl(),
+          playlist.filter((t) => !t.failed).map((t) => t.id),
+        );
+      }
+
+      async function copyText(text) {
+        const win = (pipWindow && !pipWindow.closed && pipWindow) || window;
+        try {
+          await win.navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {}
+        try {
+          // Older browsers / no clipboard permission.
+          const doc = win.document;
+          const ta = doc.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+          doc.body.appendChild(ta);
+          ta.select();
+          const ok = doc.execCommand("copy");
+          ta.remove();
+          return ok;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function isPhoneLike() {
+        return !!(
+          window.matchMedia && window.matchMedia("(pointer: coarse)").matches
+        );
+      }
+
+      async function shareQueue() {
+        const songs = playlist.filter((t) => !t.failed);
+        if (!songs.length) {
+          lcdFlash("QUEUE IS EMPTY");
+          return;
+        }
+        const url = currentShareLink();
+        const count = Math.min(songs.length, MAX_SHARED_TRACKS);
+        const label = `${count} SONG${count === 1 ? "" : "S"}`;
+        const nav =
+          (pipWindow && !pipWindow.closed && pipWindow.navigator) || navigator;
+        // Phones: the system share menu (Messenger, SMS...).
+        if (isPhoneLike() && typeof nav.share === "function") {
+          try {
+            await nav.share({
+              title: "Y2K MP3 playlist",
+              text: `My Y2K MP3 playlist (${count} song${count === 1 ? "" : "s"})`,
+              url,
+            });
+            lcdFlash(`SHARED ${label}`);
+            return;
+          } catch (e) {
+            if (e && e.name === "AbortError") return; // closed the menu
+          }
+        }
+        if (await copyText(url)) {
+          lcdFlash(`LINK COPIED - ${label}`);
+          return;
+        }
+        // Last resort: show the link so it can be copied by hand.
+        try {
+          ((pipWindow && !pipWindow.closed && pipWindow) || window).prompt(
+            "Copy this link to share your playlist:",
+            url,
+          );
+        } catch (e) {}
+      }
+
+      /* Opening a share link adds its songs after the ones already here.
+         On a first visit the queue only holds the demo songs, so the shared
+         songs replace those instead. */
+      function receiveSharedLink(atStartup = false) {
+        const ids = parseShareLink(window.location.href);
+        if (!/[#?&]share=/.test(window.location.href)) return;
+        // Drop the songs from the address so a reload doesn't add them again.
+        try {
+          window.history.replaceState(null, "", playerBaseUrl());
+        } catch (e) {}
+        if (!ids.length) {
+          lcdFlash("SHARED LINK IS EMPTY");
+          return;
+        }
+        const drawer = $id("drawer-panel");
+        if (drawer && !drawer.classList.contains("open")) {
+          toggleDrawer("playlist");
+        } else {
+          switchTab("playlist");
+        }
+        if (atStartup === true && restoredTrackCount === -1) {
+          playlist = [];
+          currentIndex = 0;
+          shuffleBag = [];
+          playHistory = [];
+        }
+        lcdFlash(`ADDING ${ids.length} SHARED SONGS`);
+        importTracks(ids, [], { shared: true });
+      }
+      window.addEventListener("hashchange", () => receiveSharedLink(false));
 
       async function pasteFromClipboard() {
         try {
@@ -6173,6 +6307,7 @@
           closeDrawer,
           switchTab,
           importYouTubeLinks,
+          shareQueue,
           pasteFromClipboard,
           loadSampleRadioMix,
           clearPlaylist,
@@ -7500,6 +7635,7 @@
       if (restoredTrackCount > 0) {
         lcdFlash(`RESTORED ${restoredTrackCount} TRACKS`);
       }
+      receiveSharedLink(true);
       setupMediaSessionHandlers();
       bindScrubberEventsToDoc(document);
       renderHardwareUIFrame();
