@@ -16,6 +16,8 @@ const {
   serializeQueue,
   parseSavedQueue,
   needsMetadata,
+  filterTrackIndices,
+  matchRanges,
 } = require("../player-core.js");
 
 const ID = "dQw4w9WgXcQ";
@@ -347,4 +349,47 @@ test("needsMetadata only flags placeholder names", () => {
     false,
   );
   assert.equal(needsMetadata(null), false);
+});
+
+const QUEUE = [
+  { id: "UqyT8IEBkvY", title: "24K MAGIC", artist: "BRUNO MARS" },
+  {
+    id: "OPf0YbXqDm0",
+    title: "UPTOWN FUNK",
+    artist: "MARK RONSON FT. BRUNO MARS",
+  },
+  { id: "fJ9rUzIMcZQ", title: "BOHEMIAN RHAPSODY", artist: "QUEEN" },
+  { id: "aaaaaaaaaaa", title: "HALO", artist: "Beyoncé" },
+];
+
+test("search: empty query shows every song", () => {
+  assert.deepEqual(filterTrackIndices(QUEUE, ""), [0, 1, 2, 3]);
+  assert.deepEqual(filterTrackIndices(QUEUE, "   "), [0, 1, 2, 3]);
+});
+
+test("search: matches artist or title, any case, all words in any order", () => {
+  assert.deepEqual(filterTrackIndices(QUEUE, "bruno"), [0, 1]);
+  assert.deepEqual(filterTrackIndices(QUEUE, "funk bruno"), [1]);
+  assert.deepEqual(filterTrackIndices(QUEUE, "queen rhap"), [2]);
+  assert.deepEqual(filterTrackIndices(QUEUE, "bruno queen"), []);
+});
+
+test("search: ignores accents and can find a video ID", () => {
+  assert.deepEqual(filterTrackIndices(QUEUE, "beyonce"), [3]);
+  assert.deepEqual(filterTrackIndices(QUEUE, "BEYONCÉ"), [3]);
+  assert.deepEqual(filterTrackIndices(QUEUE, "fJ9rUz"), [2]);
+});
+
+test("search: original song numbers are kept (indices, not positions)", () => {
+  assert.deepEqual(filterTrackIndices([null, ...QUEUE], "halo"), [4]);
+});
+
+test("matchRanges gives merged highlight ranges in the original text", () => {
+  assert.deepEqual(matchRanges("BRUNO MARS - 24K MAGIC", "mars mag"), [
+    [6, 10],
+    [17, 20],
+  ]);
+  assert.deepEqual(matchRanges("Beyoncé", "once"), [[3, 7]]);
+  assert.deepEqual(matchRanges("aaaa", "aa a"), [[0, 4]]);
+  assert.deepEqual(matchRanges("anything", ""), []);
 });

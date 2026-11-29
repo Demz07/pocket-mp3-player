@@ -303,6 +303,75 @@
     );
   }
 
+  /* ---------- Queue search ---------- */
+  const COMBINING_MARKS = /[\u0300-\u036f]/g;
+
+  /* Case- and accent-insensitive copy of text, plus where each folded
+     character came from in the original (so matches can be highlighted). */
+  function foldText(text) {
+    const src = String(text == null ? "" : text);
+    let folded = "";
+    const starts = [];
+    const ends = [];
+    let i = 0;
+    for (const ch of src) {
+      const f = ch.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase();
+      for (let k = 0; k < f.length; k++) {
+        starts.push(i);
+        ends.push(i + ch.length);
+      }
+      folded += f;
+      i += ch.length;
+    }
+    return { folded, starts, ends };
+  }
+
+  function searchTerms(query) {
+    return foldText(query).folded.split(/\s+/).filter(Boolean);
+  }
+
+  /* Indices of tracks whose artist/title/ID contain every word of the query
+     (any order). An empty query matches everything. */
+  function filterTrackIndices(tracks, query) {
+    const list = tracks || [];
+    const terms = searchTerms(query);
+    const out = [];
+    list.forEach((t, i) => {
+      if (!t) return;
+      if (terms.length) {
+        const hay = foldText(
+          `${t.artist || ""} ${t.title || ""} ${t.id || ""}`,
+        ).folded;
+        if (!terms.every((term) => hay.includes(term))) return;
+      }
+      out.push(i);
+    });
+    return out;
+  }
+
+  /* [start, end) ranges in `text` matching any query word, merged and sorted. */
+  function matchRanges(text, query) {
+    const terms = searchTerms(query);
+    if (!terms.length) return [];
+    const { folded, starts, ends } = foldText(text);
+    const ranges = [];
+    terms.forEach((term) => {
+      let at = folded.indexOf(term);
+      while (at !== -1) {
+        ranges.push([starts[at], ends[at + term.length - 1]]);
+        at = folded.indexOf(term, at + term.length);
+      }
+    });
+    ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [];
+    ranges.forEach((r) => {
+      const last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+      else merged.push([r[0], r[1]]);
+    });
+    return merged;
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -321,6 +390,8 @@
     serializeQueue,
     parseSavedQueue,
     needsMetadata,
+    filterTrackIndices,
+    matchRanges,
   };
 
   if (typeof module === "object" && module.exports) {
