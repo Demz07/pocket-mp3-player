@@ -6725,6 +6725,7 @@
       // Listen for Native OS Picture-in-Picture Enter / Leave on Phones, Tablets & Desktop
       hwVideo.addEventListener("enterpictureinpicture", () => {
         isInVideoPiP = true;
+        startPipKeepAlive();
         hwVideo.classList.add("in-pip-mode");
         updateFloatBtnUI(true);
         renderHardwareUIFrame();
@@ -6732,6 +6733,7 @@
 
       hwVideo.addEventListener("leavepictureinpicture", () => {
         isInVideoPiP = false;
+        stopPipKeepAlive();
         hwVideo.classList.remove("in-pip-mode");
         updateFloatBtnUI(false);
         renderHardwareUIFrame();
@@ -6747,11 +6749,13 @@
       hwVideo.addEventListener("webkitpresentationmodechanged", () => {
         if (hwVideo.webkitPresentationMode === "picture-in-picture") {
           isInVideoPiP = true;
+          startPipKeepAlive();
           hwVideo.classList.add("in-pip-mode");
           updateFloatBtnUI(true);
           renderHardwareUIFrame();
         } else {
           isInVideoPiP = false;
+          stopPipKeepAlive();
           hwVideo.classList.remove("in-pip-mode");
           updateFloatBtnUI(false);
           renderHardwareUIFrame();
@@ -6809,6 +6813,60 @@
           : `${SVG_FLOAT}<span id="float-btn-label">FLOAT</span>`;
       }
 
+      /* A dragged widget is position:fixed at page coordinates. Those
+         coordinates mean nothing inside the small FLOAT window (the player
+         would sit off-screen and the window would look empty), so park the
+         drag position while floating and bring it back, kept on screen,
+         when docking. */
+      let savedDragPos = null;
+      function parkDragPosition() {
+        if (!appContainer.classList.contains("touch-floating")) return;
+        savedDragPos = {
+          left: parseFloat(appContainer.style.left) || 0,
+          top: parseFloat(appContainer.style.top) || 0,
+          width: appContainer.style.width,
+        };
+        appContainer.classList.remove("touch-floating");
+        appContainer.style.left = "";
+        appContainer.style.top = "";
+        appContainer.style.width = "";
+      }
+      function restoreDragPosition() {
+        if (!savedDragPos) return;
+        const pos = savedDragPos;
+        savedDragPos = null;
+        const maxX = Math.max(0, window.innerWidth - 80);
+        const maxY = Math.max(4, window.innerHeight - 60);
+        appContainer.classList.add("touch-floating");
+        appContainer.style.left = `${Math.max(-40, Math.min(maxX, pos.left))}px`;
+        appContainer.style.top = `${Math.max(4, Math.min(maxY, pos.top))}px`;
+        appContainer.style.width = pos.width;
+      }
+      function returnWidgetToPage() {
+        if (appContainer.parentElement !== document.body) {
+          document.body.appendChild(appContainer);
+        }
+        restoreDragPosition();
+        syncAllThemeVars();
+        document.getElementById("pip-placeholder").style.display = "none";
+      }
+
+      /* Phone FLOAT streams the canvas: keep feeding it frames while floating
+         even when paused (the 25 fps loop only runs during playback), so the
+         OS window never shows a blank/black picture. */
+      let pipKeepAliveTimer = null;
+      function startPipKeepAlive() {
+        clearInterval(pipKeepAliveTimer);
+        pipKeepAliveTimer = setInterval(() => {
+          if (!isInVideoPiP) return stopPipKeepAlive();
+          if (!isPlaying) renderHardwareUIFrame();
+        }, 250);
+      }
+      function stopPipKeepAlive() {
+        clearInterval(pipKeepAliveTimer);
+        pipKeepAliveTimer = null;
+      }
+
       function dockPlayerBack() {
         try {
           if (pipWindow && !pipWindow.closed) {
@@ -6831,12 +6889,9 @@
 
         pipWindow = null;
         isInVideoPiP = false;
+        stopPipKeepAlive();
         hwVideo.classList.remove("in-pip-mode");
-        if (appContainer.parentElement !== document.body) {
-          document.body.appendChild(appContainer);
-        }
-        syncAllThemeVars();
-        document.getElementById("pip-placeholder").style.display = "none";
+        returnWidgetToPage();
         updateFloatBtnUI(false);
         renderHardwareUIFrame();
         lcdFlash("WIDGET DOCKED");
@@ -6880,8 +6935,9 @@
                         padding: 6px;
                         background: #0d0f14;
                         display: flex;
-                        justify-content: center;
-                        align-items: flex-start;
+                        flex-direction: column;
+                        justify-content: flex-start;
+                        align-items: center;
                         min-height: 100vh;
                         overflow-x: hidden;
                         overflow-y: auto;
@@ -6890,10 +6946,20 @@
                         opacity: 0.001 !important;
                         pointer-events: none !important;
                     }
+                    #app-container,
+                    #app-container.touch-floating {
+                        position: relative !important;
+                        left: auto !important;
+                        top: auto !important;
+                        width: 100% !important;
+                        margin: 0 auto !important;
+                        filter: none !important;
+                    }
                 `;
           pipWindow.document.head.appendChild(pipStyle);
 
           exposeGlobalsToWindow(pipWindow);
+          parkDragPosition();
           pipWindow.document.body.appendChild(appContainer);
           syncAllThemeVars();
           bindScrubberEventsToDoc(pipWindow.document);
@@ -6904,10 +6970,9 @@
 
           pipWindow.addEventListener("pagehide", () => {
             pipWindow = null;
-            document.body.appendChild(appContainer);
-            syncAllThemeVars();
-            document.getElementById("pip-placeholder").style.display = "none";
+            returnWidgetToPage();
             updateFloatBtnUI(false);
+            renderHardwareUIFrame();
           });
 
           return true;
@@ -6955,6 +7020,7 @@
             .requestPictureInPicture()
             .then(() => {
               isInVideoPiP = true;
+              startPipKeepAlive();
               hwVideo.classList.add("in-pip-mode");
               updateFloatBtnUI(true);
               renderHardwareUIFrame();
@@ -6978,6 +7044,7 @@
           try {
             hwVideo.webkitSetPresentationMode("picture-in-picture");
             isInVideoPiP = true;
+            startPipKeepAlive();
             hwVideo.classList.add("in-pip-mode");
             updateFloatBtnUI(true);
             renderHardwareUIFrame();
