@@ -372,6 +372,125 @@
     return merged;
   }
 
+  /* ---------- Import progress ---------- */
+
+  /* Turns a failed oEmbed lookup into a verdict about the video:
+       "blocked" - exists but the owner disabled embedding / it's private
+       "missing" - deleted, never existed or bad ID
+       null      - can't tell (network error, rate limit, proxy down...) */
+  function classifyMetaFailure(httpStatus, errorText) {
+    let status = Number(httpStatus) || 0;
+    const text = String(errorText || "");
+    if (!status) {
+      const m = text.match(/\b(4\d\d)\b/);
+      if (m) status = Number(m[1]);
+    }
+    if (status === 401 || status === 403) return "blocked";
+    if (status === 400 || status === 404) return "missing";
+    if (/unauthori[sz]ed|forbidden|embedding/i.test(text)) return "blocked";
+    if (/not found|unavailable|private/i.test(text)) return "missing";
+    return null;
+  }
+
+  /* Everything the progress panel shows, derived from the import counters. */
+  function importProgressView(job) {
+    const j = Object.assign(
+      {
+        expected: 0,
+        ok: 0,
+        blocked: 0,
+        missing: 0,
+        unknown: 0,
+        duplicates: 0,
+        removed: 0,
+        playlistsPending: 0,
+        playlistsFailed: 0,
+        finished: false,
+      },
+      job,
+    );
+    const bad = j.blocked + j.missing;
+    const checked = j.ok + bad + j.unknown;
+    const expected = Math.max(j.expected, checked);
+    const pct = (n) => (expected ? Math.round((n / expected) * 1000) / 10 : 0);
+    const finding = !j.finished && j.playlistsPending > 0;
+    const songs = (n) => (n === 1 ? "1 SONG" : `${n} SONGS`);
+
+    let label;
+    let lcd;
+    let tone;
+    if (!j.finished) {
+      tone = "busy";
+      if (finding && expected === 0) {
+        label = "OPENING PLAYLIST...";
+        lcd = "OPENING PLAYLIST...";
+      } else {
+        label = finding
+          ? "CHECKING + OPENING PLAYLIST..."
+          : "CHECKING SONGS...";
+        lcd = `ADDING ${checked}/${expected}`;
+      }
+    } else if (expected === 0) {
+      if (j.playlistsFailed) {
+        label = "COULDN'T OPEN PLAYLIST";
+        tone = "bad";
+      } else if (j.duplicates) {
+        label = "ALREADY IN QUEUE";
+        tone = "warn";
+      } else {
+        label = "NOTHING ADDED";
+        tone = "warn";
+      }
+      lcd = label;
+    } else if (bad === 0 && j.unknown === 0) {
+      tone = j.playlistsFailed ? "warn" : "ok";
+      label =
+        expected === 1 ? "SONG ADDED OK" : `ALL ${expected} SONGS ADDED OK`;
+      lcd = `+${expected} ADDED OK`;
+    } else if (bad === 0) {
+      tone = "warn";
+      label = `${songs(expected)} ADDED - ${j.unknown} NOT CHECKED`;
+      lcd = `+${expected} TRACKS QUEUED`;
+    } else {
+      tone = bad === expected ? "bad" : "warn";
+      label =
+        bad === expected
+          ? `${bad === 1 ? "SONG" : `ALL ${bad}`} CAN'T PLAY`
+          : `${expected - bad} OK - ${bad} CAN'T PLAY`;
+      lcd = `${bad} CAN'T PLAY`;
+    }
+
+    const chips = [];
+    if (j.ok) chips.push({ kind: "ok", text: `${j.ok} OK` });
+    if (bad) chips.push({ kind: "bad", text: `${bad} CAN'T PLAY` });
+    if (j.unknown)
+      chips.push({ kind: "unknown", text: `${j.unknown} NOT CHECKED` });
+    if (j.duplicates) {
+      chips.push({ kind: "dup", text: `${j.duplicates} ALREADY IN QUEUE` });
+    }
+    if (j.removed) chips.push({ kind: "dup", text: `${j.removed} REMOVED` });
+    if (j.playlistsFailed) {
+      chips.push({
+        kind: "bad",
+        text:
+          j.playlistsFailed === 1
+            ? "1 PLAYLIST FAILED"
+            : `${j.playlistsFailed} PLAYLISTS FAILED`,
+      });
+    }
+
+    return {
+      percent: j.finished ? 100 : pct(checked),
+      segments: { ok: pct(j.ok), bad: pct(bad), unknown: pct(j.unknown) },
+      busy: finding,
+      count: expected ? `${checked}/${expected}` : "",
+      label,
+      lcd,
+      tone,
+      chips,
+    };
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -392,6 +511,8 @@
     needsMetadata,
     filterTrackIndices,
     matchRanges,
+    classifyMetaFailure,
+    importProgressView,
   };
 
   if (typeof module === "object" && module.exports) {

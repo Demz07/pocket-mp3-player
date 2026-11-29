@@ -18,6 +18,8 @@ const {
   needsMetadata,
   filterTrackIndices,
   matchRanges,
+  classifyMetaFailure,
+  importProgressView,
 } = require("../player-core.js");
 
 const ID = "dQw4w9WgXcQ";
@@ -392,4 +394,88 @@ test("matchRanges gives merged highlight ranges in the original text", () => {
   assert.deepEqual(matchRanges("Beyoncé", "once"), [[3, 7]]);
   assert.deepEqual(matchRanges("aaaa", "aa a"), [[0, 4]]);
   assert.deepEqual(matchRanges("anything", ""), []);
+});
+
+test("classifyMetaFailure reads oEmbed / noembed errors", () => {
+  assert.equal(classifyMetaFailure(401), "blocked");
+  assert.equal(classifyMetaFailure(403), "blocked");
+  assert.equal(classifyMetaFailure(404), "missing");
+  assert.equal(classifyMetaFailure(0, "400 Bad Request"), "missing"); // noembed, bad/deleted ID
+  assert.equal(classifyMetaFailure(0, "401 Unauthorized"), "blocked");
+  assert.equal(classifyMetaFailure(0, "Embedding disabled"), "blocked");
+  // Can't tell: keep the song, don't mark it bad.
+  assert.equal(classifyMetaFailure(500), null);
+  assert.equal(classifyMetaFailure(429, "Too Many Requests"), null);
+  assert.equal(classifyMetaFailure(0, ""), null);
+});
+
+test("import progress: opening a playlist is indeterminate", () => {
+  const v = importProgressView({ playlistsPending: 1 });
+  assert.equal(v.busy, true);
+  assert.equal(v.tone, "busy");
+  assert.equal(v.label, "OPENING PLAYLIST...");
+  assert.equal(v.percent, 0);
+});
+
+test("import progress: counts up while checking songs", () => {
+  const v = importProgressView({ expected: 4, ok: 2, blocked: 1 });
+  assert.equal(v.count, "3/4");
+  assert.equal(v.percent, 75);
+  assert.deepEqual(v.segments, { ok: 50, bad: 25, unknown: 0 });
+  assert.equal(v.lcd, "ADDING 3/4");
+  assert.equal(v.busy, false);
+});
+
+test("import progress: final verdicts", () => {
+  const allOk = importProgressView({ expected: 3, ok: 3, finished: true });
+  assert.equal(allOk.tone, "ok");
+  assert.equal(allOk.label, "ALL 3 SONGS ADDED OK");
+  assert.equal(allOk.percent, 100);
+
+  const one = importProgressView({ expected: 1, ok: 1, finished: true });
+  assert.equal(one.label, "SONG ADDED OK");
+
+  const some = importProgressView({
+    expected: 5,
+    ok: 4,
+    missing: 1,
+    finished: true,
+  });
+  assert.equal(some.tone, "warn");
+  assert.equal(some.label, "4 OK - 1 CAN'T PLAY");
+
+  const none = importProgressView({ expected: 1, blocked: 1, finished: true });
+  assert.equal(none.tone, "bad");
+  assert.equal(none.label, "SONG CAN'T PLAY");
+
+  const offline = importProgressView({
+    expected: 2,
+    unknown: 2,
+    finished: true,
+  });
+  assert.equal(offline.tone, "warn");
+  assert.equal(offline.label, "2 SONGS ADDED - 2 NOT CHECKED");
+
+  const dup = importProgressView({ duplicates: 2, finished: true });
+  assert.equal(dup.label, "ALREADY IN QUEUE");
+  assert.deepEqual(dup.chips, [{ kind: "dup", text: "2 ALREADY IN QUEUE" }]);
+
+  const failedList = importProgressView({ playlistsFailed: 1, finished: true });
+  assert.equal(failedList.tone, "bad");
+  assert.equal(failedList.label, "COULDN'T OPEN PLAYLIST");
+});
+
+test("import progress: after removing the bad songs it reports the rest", () => {
+  const v = importProgressView({
+    expected: 5,
+    ok: 5,
+    removed: 2,
+    finished: true,
+  });
+  assert.equal(v.tone, "ok");
+  assert.equal(v.label, "ALL 5 SONGS ADDED OK");
+  assert.deepEqual(
+    v.chips.map((c) => c.text),
+    ["5 OK", "2 REMOVED"],
+  );
 });

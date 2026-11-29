@@ -757,7 +757,7 @@
         color: var(--case-ink);
       }
       .drawer-panel.open {
-        max-height: 470px;
+        max-height: 640px;
         padding: 12px 12px 14px 12px;
       }
 
@@ -1233,6 +1233,243 @@
           inset 0 0 12px rgba(0, 255, 102, 0.08);
       }
 
+      /* Import progress panel */
+      .import-progress {
+        background: #14181f;
+        color: #00ff66;
+        border: 2px solid var(--case-border);
+        border-radius: 6px;
+        padding: 6px 7px 7px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 8px;
+        --ip-tone: #00ff66;
+      }
+      .import-progress[hidden] {
+        display: none;
+      }
+      .import-progress.tone-busy {
+        --ip-tone: #7fdc9c;
+      }
+      .import-progress.tone-warn {
+        --ip-tone: #ffd257;
+      }
+      .import-progress.tone-bad {
+        --ip-tone: #ff6b6b;
+      }
+      .ip-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 14px;
+      }
+      .ip-icon {
+        width: 9px;
+        height: 9px;
+        flex: none;
+        background: var(--ip-tone);
+        /* pixel tick / cross / dots drawn with clip-path per tone */
+        clip-path: polygon(0 50%, 33% 83%, 100% 17%, 100% 40%, 33% 100%, 0 72%);
+      }
+      .tone-busy .ip-icon {
+        clip-path: none;
+        border-radius: 1px;
+        animation: ipBlink 0.6s steps(2) infinite;
+      }
+      .tone-warn .ip-icon {
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      }
+      .tone-bad .ip-icon {
+        clip-path: polygon(
+          20% 0,
+          50% 30%,
+          80% 0,
+          100% 20%,
+          70% 50%,
+          100% 80%,
+          80% 100%,
+          50% 70%,
+          20% 100%,
+          0 80%,
+          30% 50%,
+          0 20%
+        );
+      }
+      @keyframes ipBlink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      .ip-label {
+        flex: 1;
+        min-width: 0;
+        color: var(--ip-tone);
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ip-count {
+        flex: none;
+        color: #7fdc9c;
+      }
+      .ip-close {
+        flex: none;
+        background: transparent;
+        border: 1px solid #2c4a36;
+        color: #7fdc9c;
+        border-radius: 3px;
+        font-family: "Silkscreen", monospace;
+        font-size: 8px;
+        padding: 1px 5px;
+        cursor: pointer;
+      }
+      .ip-close:hover {
+        background: #00ff66;
+        color: #14181f;
+      }
+      .ip-bar {
+        position: relative;
+        display: flex;
+        height: 10px;
+        background: #0b0e12;
+        border: 1px solid #2c4a36;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      .ip-seg {
+        height: 100%;
+        width: 0;
+        transition: width 0.25s ease-out;
+        /* LCD-style blocks */
+        background-image: repeating-linear-gradient(
+          90deg,
+          var(--seg) 0 5px,
+          transparent 5px 6px
+        );
+      }
+      .ip-seg.ok {
+        --seg: #00ff66;
+      }
+      .ip-seg.bad {
+        --seg: #ff5a5a;
+      }
+      .ip-seg.unknown {
+        --seg: #ffd257;
+      }
+      .ip-bar.busy::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          -45deg,
+          rgba(0, 255, 102, 0.22) 0 4px,
+          transparent 4px 8px
+        );
+        background-size: 11.3px 100%;
+        animation: ipStripes 0.6s linear infinite;
+      }
+      @keyframes ipStripes {
+        to {
+          background-position: 11.3px 0;
+        }
+      }
+      .ip-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .ip-chips:empty {
+        display: none;
+      }
+      .ip-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 5px;
+        border-radius: 3px;
+        border: 1px solid #2c4a36;
+        color: #b9f5cc;
+        font-size: 7px;
+      }
+      .ip-chip::before {
+        content: "";
+        width: 5px;
+        height: 5px;
+        background: var(--chip, #00ff66);
+      }
+      .ip-chip.bad {
+        --chip: #ff5a5a;
+      }
+      .ip-chip.unknown {
+        --chip: #ffd257;
+      }
+      .ip-chip.dup {
+        --chip: #7f8ea3;
+      }
+      .ip-problems {
+        list-style: none;
+        margin: 0;
+        padding: 4px 0 0;
+        border-top: 1px dashed #2c4a36;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        max-height: 44px;
+        overflow-y: auto;
+        color: #ffb3b3;
+        font-size: 7px;
+      }
+      .ip-problems:empty {
+        display: none;
+      }
+      .ip-problems li {
+        display: flex;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .ip-problems li span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ip-problems li span:last-child {
+        margin-left: auto;
+        opacity: 0.75;
+        flex: none;
+      }
+      .ip-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .ip-actions[hidden] {
+        display: none;
+      }
+      .ip-remove-btn {
+        background: #b93838;
+        color: #fff;
+        border: 1px solid rgba(0, 0, 0, 0.5);
+        border-radius: 3px;
+        font-family: "Silkscreen", monospace;
+        font-size: 7px;
+        padding: 2px 6px;
+        cursor: pointer;
+      }
+      .ip-remove-btn:hover {
+        filter: brightness(1.12);
+      }
+
+      /* Queue rows still being checked */
+      .pl-item.checking .pl-item-title,
+      .pl-item.checking .pl-item-artist {
+        opacity: 0.6;
+      }
+      .pl-item.checking .pl-item-num:not(.now),
+      .pl-item.checking .pl-thumb-badge {
+        animation: ipBlink 0.6s steps(2) infinite;
+      }
+
       .action-row {
         display: flex;
         gap: 5px;
@@ -1478,6 +1715,10 @@
         .song-title,
         .vinyl,
         .status-led.busy,
+        .tone-busy .ip-icon,
+        .ip-bar.busy::after,
+        .pl-item.checking .pl-item-num,
+        .pl-item.checking .pl-thumb-badge,
         .pl-item.playing .pl-item-num.now i {
           animation: none !important;
         }
@@ -1880,6 +2121,48 @@
               >
                 <span>RD MIX</span>
               </button>
+            </div>
+            <div
+              class="import-progress"
+              id="import-progress"
+              role="status"
+              aria-live="polite"
+              hidden
+            >
+              <div class="ip-head">
+                <span class="ip-icon" aria-hidden="true"></span>
+                <span class="ip-label" id="ip-label"></span>
+                <span class="ip-count" id="ip-count"></span>
+                <button
+                  type="button"
+                  class="ip-close"
+                  id="ip-close"
+                  title="Hide"
+                  aria-label="Hide import status"
+                >
+                  X
+                </button>
+              </div>
+              <div
+                class="ip-bar"
+                id="ip-bar"
+                role="progressbar"
+                aria-label="Adding songs"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <span class="ip-seg ok" id="ip-seg-ok"></span>
+                <span class="ip-seg bad" id="ip-seg-bad"></span>
+                <span class="ip-seg unknown" id="ip-seg-unknown"></span>
+              </div>
+              <div class="ip-chips" id="ip-chips"></div>
+              <ul class="ip-problems" id="ip-problems"></ul>
+              <div class="ip-actions" id="ip-actions" hidden>
+                <button type="button" class="ip-remove-btn" id="ip-remove-bad">
+                  REMOVE SONGS THAT CAN'T PLAY
+                </button>
+              </div>
             </div>
           </div>
 
@@ -2884,30 +3167,210 @@
       /* =========================================================
            7. BULK YOUTUBE VIDEO + PLAYLIST / RADIO MIX IMPORTER
         ========================================================= */
+      function applyTrackMeta(track, data) {
+        const parsed = parseTrackTitle(data.title, data.author_name);
+        track.artist = parsed.artist;
+        track.title = parsed.title;
+        renderPlaylistUI();
+        if (playlist[currentIndex] && playlist[currentIndex].id === track.id) {
+          updateLCDDisplay();
+        }
+      }
+
+      /* Looks up the title/artist and, in doing so, checks the video can be
+         embedded. Resolves to "ok", "blocked" (embedding off / private),
+         "missing" (deleted / bad ID) or "unknown" (couldn't reach the
+         lookup services, so the song is kept and assumed fine). */
       async function fetchTrackMeta(track) {
-        const endpoints = [
-          `https://noembed.com/embed?url=https://www.youtube.com/watch?v=${track.id}`,
-          `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${track.id}&format=json`,
-        ];
-        for (const url of endpoints) {
-          try {
-            const res = await fetch(url);
-            if (!res.ok) continue;
+        const watchUrl = `https://www.youtube.com/watch?v=${track.id}`;
+        let verdict = null;
+        try {
+          const res = await fetch(`https://noembed.com/embed?url=${watchUrl}`);
+          if (res.ok) {
             const data = await res.json();
             if (data && data.title) {
-              const parsed = parseTrackTitle(data.title, data.author_name);
-              track.artist = parsed.artist;
-              track.title = parsed.title;
-              renderPlaylistUI();
-              if (
-                playlist[currentIndex] &&
-                playlist[currentIndex].id === track.id
-              ) {
-                updateLCDDisplay();
-              }
-              return;
+              applyTrackMeta(track, data);
+              return "ok";
             }
-          } catch (e) {}
+            if (data && data.error) {
+              verdict = classifyMetaFailure(0, data.error);
+            }
+          }
+        } catch (e) {}
+        try {
+          const res = await fetch(
+            `https://www.youtube.com/oembed?url=${watchUrl}&format=json`,
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.title) {
+              applyTrackMeta(track, data);
+              return "ok";
+            }
+          } else {
+            const v = classifyMetaFailure(res.status, "");
+            if (v) return v;
+          }
+        } catch (e) {}
+        return verdict || "unknown";
+      }
+
+      /* ---------- Import progress ---------- */
+      const IMPORT_REASON = {
+        blocked: "EMBED OFF / PRIVATE",
+        missing: "DELETED / NOT FOUND",
+      };
+      let importJob = null;
+      let importHideTimer = null;
+
+      function newImportJob() {
+        return {
+          active: 0,
+          expected: 0,
+          ok: 0,
+          blocked: 0,
+          missing: 0,
+          unknown: 0,
+          duplicates: 0,
+          removed: 0,
+          playlistsPending: 0,
+          playlistsFailed: 0,
+          finished: false,
+          problems: [],
+        };
+      }
+
+      /* A paste while an import is still running joins the same progress bar. */
+      function beginImport() {
+        if (!importJob || importJob.finished) importJob = newImportJob();
+        importJob.active++;
+        clearTimeout(importHideTimer);
+        renderImportProgress();
+        return importJob;
+      }
+
+      function endImport(job) {
+        job.active = Math.max(0, job.active - 1);
+        if (job.active > 0 || job !== importJob) return;
+        job.finished = true;
+        renderImportProgress();
+        const view = importProgressView(job);
+        lcdFlash(view.lcd);
+        // Leave problems on screen; tidy away a clean result after a while.
+        if (
+          view.tone === "ok" ||
+          (view.tone === "warn" && !job.problems.length)
+        ) {
+          importHideTimer = setTimeout(hideImportProgress, 7000);
+        }
+      }
+
+      function hideImportProgress() {
+        clearTimeout(importHideTimer);
+        const panel = $id("import-progress");
+        if (panel) panel.hidden = true;
+      }
+
+      function renderImportProgress() {
+        const job = importJob;
+        const panel = $id("import-progress");
+        if (!job || !panel) return;
+        const view = importProgressView(job);
+        panel.hidden = false;
+        panel.className = `import-progress tone-${view.tone}`;
+        const set = (id, fn) => {
+          const el = $id(id);
+          if (el) fn(el);
+        };
+        set("ip-label", (el) => (el.textContent = view.label));
+        set("ip-count", (el) => (el.textContent = view.count));
+        set("ip-bar", (el) => {
+          el.classList.toggle("busy", view.busy);
+          el.setAttribute("aria-valuenow", String(Math.round(view.percent)));
+        });
+        ["ok", "bad", "unknown"].forEach((k) =>
+          set(`ip-seg-${k}`, (el) => (el.style.width = `${view.segments[k]}%`)),
+        );
+        set("ip-chips", (el) => {
+          el.textContent = "";
+          view.chips.forEach((c) => {
+            const chip = document.createElement("span");
+            chip.className = `ip-chip ${c.kind}`;
+            chip.textContent = c.text;
+            el.appendChild(chip);
+          });
+        });
+        set("ip-problems", (el) => {
+          el.textContent = "";
+          job.problems.forEach(({ track, verdict }) => {
+            const li = document.createElement("li");
+            const name = document.createElement("span");
+            name.textContent = needsMetadata(track)
+              ? `VIDEO ${track.id}`
+              : `${track.artist} - ${track.title}`;
+            const why = document.createElement("span");
+            why.textContent = IMPORT_REASON[verdict] || "CAN'T PLAY";
+            li.append(name, why);
+            el.appendChild(li);
+          });
+        });
+        const stillQueued = job.problems.filter((p) =>
+          playlist.includes(p.track),
+        ).length;
+        set("ip-actions", (el) => (el.hidden = !job.finished || !stillQueued));
+        if (!job.finished) lcdFlash(view.lcd, true);
+      }
+
+      /* Drops the songs that can't play; the panel then reports only what
+         stayed in the queue (e.g. "ALL 5 SONGS ADDED OK" + "2 REMOVED"). */
+      function removeImportProblems() {
+        const job = importJob;
+        if (!job) return;
+        const bad = new Set(job.problems.map((p) => p.track));
+        for (let i = playlist.length - 1; i >= 0; i--) {
+          if (bad.has(playlist[i])) removeTrack(i);
+        }
+        const removed = job.blocked + job.missing;
+        job.expected = Math.max(0, job.expected - removed);
+        job.removed += removed;
+        job.blocked = 0;
+        job.missing = 0;
+        job.problems = [];
+        renderImportProgress();
+        lcdFlash(`REMOVED ${removed} BAD TRACK${removed === 1 ? "" : "S"}`);
+        clearTimeout(importHideTimer);
+        importHideTimer = setTimeout(hideImportProgress, 7000);
+      }
+
+      function initImportProgress() {
+        const close = $id("ip-close");
+        if (close) close.onclick = hideImportProgress;
+        const removeBad = $id("ip-remove-bad");
+        if (removeBad) removeBad.onclick = removeImportProblems;
+      }
+
+      /* Checks newly added songs a few at a time, ticking the progress bar. */
+      async function checkNewTracks(tracks, job) {
+        const checkOne = async (track) => {
+          track.checking = true;
+          renderPlaylistUI();
+          const verdict = await fetchTrackMeta(track);
+          track.checking = false;
+          if (verdict === "blocked" || verdict === "missing") {
+            track.failed = true;
+            job.problems.push({ track, verdict });
+            job[verdict]++;
+          } else {
+            job[verdict === "ok" ? "ok" : "unknown"]++;
+          }
+          renderPlaylistUI();
+          renderImportProgress();
+        };
+        const batchSize = 6;
+        for (let i = 0; i < tracks.length; i += batchSize) {
+          await Promise.allSettled(
+            tracks.slice(i, i + batchSize).map(checkOne),
+          );
         }
       }
 
@@ -3039,10 +3502,12 @@
         });
       }
 
-      async function resolveAndQueuePlaylist(listId, seedId) {
-        lcdFlash(`UNPACKING ${listId.slice(0, 8)}...`, true);
+      async function resolveAndQueuePlaylist(listId, seedId, job) {
         const wasEmpty = playlist.length === 0;
         let addedCount = 0;
+        let seedCheck = Promise.resolve();
+        job.playlistsPending++;
+        renderImportProgress();
 
         if (seedId && !playlist.some((t) => t.id === seedId)) {
           const seedTrack = {
@@ -3052,52 +3517,56 @@
           };
           playlist.push(seedTrack);
           addedCount++;
-          fetchTrackMeta(seedTrack);
+          job.expected++;
           renderPlaylistUI();
           if (wasEmpty) playTrack(0);
+          seedCheck = checkNewTracks([seedTrack], job);
+        } else if (seedId) {
+          job.duplicates++;
         }
 
-        let extractedIds = await unpackViaPublicAPIs(listId);
-        if (extractedIds.length < 2) {
-          const pageIds = await unpackViaYouTubePage(listId, seedId);
-          extractedIds = [...new Set([...extractedIds, ...pageIds])];
-        }
-        if (extractedIds.length < 2) {
-          const probeIds = await unpackViaIframeProbe(listId);
-          extractedIds = [...new Set([...extractedIds, ...probeIds])];
-        }
+        let extractedIds = [];
+        try {
+          extractedIds = await unpackViaPublicAPIs(listId);
+          if (extractedIds.length < 2) {
+            const pageIds = await unpackViaYouTubePage(listId, seedId);
+            extractedIds = [...new Set([...extractedIds, ...pageIds])];
+          }
+          if (extractedIds.length < 2) {
+            const probeIds = await unpackViaIframeProbe(listId);
+            extractedIds = [...new Set([...extractedIds, ...probeIds])];
+          }
+        } catch (e) {}
 
         const newTracks = [];
         for (const vid of extractedIds) {
-          if (
-            /^[a-zA-Z0-9_-]{11}$/.test(vid) &&
-            !playlist.some((t) => t.id === vid)
-          ) {
-            const trk = {
-              id: vid,
-              title: `TRACK ${vid.slice(0, 5)}`,
-              artist: "LOADING...",
-            };
-            playlist.push(trk);
-            newTracks.push(trk);
-            addedCount++;
+          if (!isVideoId(vid) || vid === seedId) continue;
+          if (playlist.some((t) => t.id === vid)) {
+            job.duplicates++;
+            continue;
           }
+          const trk = {
+            id: vid,
+            title: `TRACK ${vid.slice(0, 5)}`,
+            artist: "LOADING...",
+          };
+          playlist.push(trk);
+          newTracks.push(trk);
+          addedCount++;
         }
 
+        job.playlistsPending--;
+        if (extractedIds.length === 0 && !seedId) job.playlistsFailed++;
+        job.expected += newTracks.length;
         renderPlaylistUI();
         updateLCDDisplay();
+        renderImportProgress();
 
         if (wasEmpty && playlist.length > 0 && addedCount > 0 && !seedId) {
           playTrack(0);
         }
 
-        const batchSize = 6;
-        for (let i = 0; i < newTracks.length; i += batchSize) {
-          await Promise.allSettled(
-            newTracks.slice(i, i + batchSize).map((t) => fetchTrackMeta(t)),
-          );
-        }
-
+        await Promise.all([seedCheck, checkNewTracks(newTracks, job)]);
         return addedCount;
       }
 
@@ -3117,13 +3586,16 @@
         }
 
         input.value = "";
-        lcdFlash("LOADING AUDIO...", true);
+        const job = beginImport();
+        try {
+          const wasEmpty = playlist.length === 0;
+          const newDirectTracks = [];
 
-        const wasEmpty = playlist.length === 0;
-        const newDirectTracks = [];
-
-        for (const id of videoIds) {
-          if (!playlist.some((t) => t.id === id)) {
+          for (const id of videoIds) {
+            if (playlist.some((t) => t.id === id)) {
+              job.duplicates++;
+              continue;
+            }
             const trk = {
               id,
               title: `TRACK ${id.slice(0, 5)}`,
@@ -3132,29 +3604,27 @@
             playlist.push(trk);
             newDirectTracks.push(trk);
           }
+          job.expected += newDirectTracks.length;
+
+          renderPlaylistUI();
+          updateLCDDisplay();
+          renderImportProgress();
+
+          if (wasEmpty && playlist.length > 0) {
+            playTrack(0);
+          } else if (newDirectTracks.length === 1 && playlists.length === 0) {
+            playTrack(playlist.length - 1);
+          }
+
+          // Single songs are checked while any playlists are being opened.
+          const directCheck = checkNewTracks(newDirectTracks, job);
+          for (const pl of playlists) {
+            await resolveAndQueuePlaylist(pl.listId, pl.seedId, job);
+          }
+          await directCheck;
+        } finally {
+          endImport(job);
         }
-
-        renderPlaylistUI();
-        updateLCDDisplay();
-
-        if (wasEmpty && playlist.length > 0) {
-          playTrack(0);
-        } else if (newDirectTracks.length === 1 && playlists.length === 0) {
-          playTrack(playlist.length - 1);
-        }
-
-        newDirectTracks.forEach((t) => fetchTrackMeta(t));
-
-        let playlistTracksAdded = 0;
-        for (const pl of playlists) {
-          const count = await resolveAndQueuePlaylist(pl.listId, pl.seedId);
-          playlistTracksAdded += count;
-        }
-
-        const totalAdded = newDirectTracks.length + playlistTracksAdded;
-        lcdFlash(
-          totalAdded > 0 ? `+${totalAdded} TRACKS QUEUED` : "ALREADY IN QUEUE",
-        );
       }
 
       async function pasteFromClipboard() {
@@ -3309,12 +3779,15 @@
           "pl-item" +
           (isActive ? " active" : "") +
           (isActive && isPlaying ? " playing" : "") +
-          (track.failed ? " failed" : "");
+          (track.failed ? " failed" : "") +
+          (track.checking ? " checking" : "");
         row.setAttribute("role", "button");
         row.tabIndex = 0;
         row.title = track.failed
           ? "Couldn't play on YouTube - click to retry"
-          : `${track.artist} - ${track.title}`;
+          : track.checking
+            ? "Checking this song..."
+            : `${track.artist} - ${track.title}`;
         row.onclick = () => playTrack(idx);
         row.onkeydown = (e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -3340,7 +3813,9 @@
             num.className = "pl-item-num";
             num.textContent = track.failed
               ? "!!"
-              : String(idx + 1).padStart(2, "0");
+              : track.checking
+                ? ".."
+                : String(idx + 1).padStart(2, "0");
           }
           const titleSpan = document.createElement("span");
           titleSpan.className = "pl-item-title";
@@ -3470,7 +3945,7 @@
            8. DRAWER & SKIN CUSTOMIZATION
         ========================================================= */
       function resizeFloatingWidgetWindow(isDrawerOpen) {
-        const targetHeight = isDrawerOpen ? 660 : 275;
+        const targetHeight = isDrawerOpen ? 760 : 275;
         try {
           if (pipWindow && !pipWindow.closed && pipWindow.resizeTo) {
             pipWindow.resizeTo(465, targetHeight);
@@ -4544,7 +5019,7 @@
 
           pipWindow = await window.documentPictureInPicture.requestWindow({
             width: 465,
-            height: isDrawerOpen ? 660 : 275,
+            height: isDrawerOpen ? 760 : 275,
           });
 
           [...document.styleSheets].forEach((sheet) => {
@@ -4711,6 +5186,7 @@
       initTouchDraggableWidget();
       updateEqualizer();
       initQueueToolbar();
+      initImportProgress();
       renderPlaylistUI();
       updateLCDDisplay();
       if (playlist[currentIndex]) loadCanvasArt(playlist[currentIndex].id);
