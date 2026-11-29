@@ -907,6 +907,87 @@
     return s === 0 || s === 408 || s === 425 || s === 429 || s >= 500;
   }
 
+  /* ---------- Custom skins (saved colour sets) ---------- */
+  const MAX_CUSTOM_SKINS = 6;
+  const SKIN_NAME_MAX = 14;
+  const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+  function cleanSkinName(name) {
+    return String(name == null ? "" : name)
+      .replace(/[\u0000-\u001f<>]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase()
+      .slice(0, SKIN_NAME_MAX)
+      .trim();
+  }
+
+  /* A skin is 4 colours + the two LCD switches. Returns null if invalid. */
+  function sanitizeSkin(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const out = {};
+    for (const key of ["case", "lcd", "ink", "btn"]) {
+      const v = raw[key];
+      if (typeof v !== "string" || !HEX_COLOR_RE.test(v)) return null;
+      out[key] = v.toLowerCase();
+    }
+    out.contrast = raw.contrast !== false;
+    out.art = raw.art === true;
+    const name = cleanSkinName(raw.name);
+    if (name) out.name = name;
+    return out;
+  }
+
+  function parseCustomSkins(raw) {
+    let data = raw;
+    if (typeof raw === "string") {
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        return [];
+      }
+    }
+    if (!Array.isArray(data)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const item of data) {
+      const skin = sanitizeSkin(item);
+      if (!skin || !skin.name || seen.has(skin.name)) continue;
+      seen.add(skin.name);
+      out.push(skin);
+      if (out.length >= MAX_CUSTOM_SKINS) break;
+    }
+    return out;
+  }
+
+  /* First free "MY SKIN N" name. */
+  function nextSkinName(list) {
+    const taken = new Set((list || []).map((s) => s.name));
+    for (let n = 1; ; n++) {
+      const name = `MY SKIN ${n}`;
+      if (!taken.has(name)) return name;
+    }
+  }
+
+  /* Save a skin under its name: same name replaces, otherwise appended.
+     Returns { list, status: "added" | "updated" | "full" | "invalid", name }. */
+  function upsertCustomSkin(list, skin, name) {
+    const current = parseCustomSkins(list || []);
+    const clean = sanitizeSkin(skin);
+    if (!clean) return { list: current, status: "invalid", name: "" };
+    clean.name = cleanSkinName(name) || nextSkinName(current);
+    const at = current.findIndex((s) => s.name === clean.name);
+    if (at !== -1) {
+      const next = current.slice();
+      next[at] = clean;
+      return { list: next, status: "updated", name: clean.name };
+    }
+    if (current.length >= MAX_CUSTOM_SKINS) {
+      return { list: current, status: "full", name: clean.name };
+    }
+    return { list: current.concat([clean]), status: "added", name: clean.name };
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -917,6 +998,13 @@
     parseShareLink,
     buildShareLink,
     MAX_SHARED_TRACKS,
+    MAX_CUSTOM_SKINS,
+    SKIN_NAME_MAX,
+    cleanSkinName,
+    sanitizeSkin,
+    parseCustomSkins,
+    nextSkinName,
+    upsertCustomSkin,
     parseTrackTitle,
     formatTime,
     shadeHex,

@@ -964,3 +964,94 @@ test("parseBulkInput accepts a pasted share link", () => {
     playlists: [],
   });
 });
+
+test("sanitizeSkin keeps valid colours and switches, rejects bad ones", () => {
+  const ok = core.sanitizeSkin({
+    case: "#DCE1E7",
+    lcd: "#9bbc0f",
+    ink: "#0f380f",
+    btn: "#f2f5f8",
+    name: "  my   cool skin  ",
+  });
+  assert.deepEqual(ok, {
+    case: "#dce1e7",
+    lcd: "#9bbc0f",
+    ink: "#0f380f",
+    btn: "#f2f5f8",
+    contrast: true,
+    art: false,
+    name: "MY COOL SKIN",
+  });
+  assert.equal(
+    core.sanitizeSkin({
+      case: "red",
+      lcd: "#000000",
+      ink: "#000000",
+      btn: "#000000",
+    }),
+    null,
+  );
+  assert.equal(core.sanitizeSkin(null), null);
+  const sw = core.sanitizeSkin({
+    case: "#000000",
+    lcd: "#000000",
+    ink: "#ffffff",
+    btn: "#111111",
+    contrast: false,
+    art: true,
+  });
+  assert.equal(sw.contrast, false);
+  assert.equal(sw.art, true);
+  assert.equal(core.cleanSkinName("<b>abcdefghijklmnopqrst"), "BABCDEFGHIJKLM");
+});
+
+test("parseCustomSkins tolerates junk, drops duplicates and caps the list", () => {
+  assert.deepEqual(core.parseCustomSkins("not json"), []);
+  assert.deepEqual(core.parseCustomSkins('{"a":1}'), []);
+  const base = {
+    case: "#111111",
+    lcd: "#222222",
+    ink: "#333333",
+    btn: "#444444",
+  };
+  const many = [];
+  for (let i = 0; i < 9; i++) many.push({ ...base, name: `S${i}` });
+  many.splice(1, 0, { ...base, name: "s0" }, { ...base }, { name: "BAD" });
+  const out = core.parseCustomSkins(JSON.stringify(many));
+  assert.equal(out.length, core.MAX_CUSTOM_SKINS);
+  assert.deepEqual(
+    out.map((s) => s.name),
+    ["S0", "S1", "S2", "S3", "S4", "S5"],
+  );
+});
+
+test("upsertCustomSkin adds, renames by default, updates and refuses when full", () => {
+  const skin = {
+    case: "#111111",
+    lcd: "#222222",
+    ink: "#333333",
+    btn: "#444444",
+  };
+  let r = core.upsertCustomSkin([], skin, "");
+  assert.equal(r.status, "added");
+  assert.equal(r.name, "MY SKIN 1");
+  r = core.upsertCustomSkin(r.list, skin, "  ");
+  assert.equal(r.name, "MY SKIN 2");
+  r = core.upsertCustomSkin(r.list, { ...skin, ink: "#abcdef" }, "my skin 1");
+  assert.equal(r.status, "updated");
+  assert.equal(r.list.length, 2);
+  assert.equal(r.list[0].ink, "#abcdef");
+  let list = r.list;
+  for (const n of ["A", "B", "C", "D"])
+    list = core.upsertCustomSkin(list, skin, n).list;
+  assert.equal(list.length, 6);
+  r = core.upsertCustomSkin(list, skin, "E");
+  assert.equal(r.status, "full");
+  assert.equal(r.list.length, 6);
+  assert.equal(core.upsertCustomSkin(list, skin, "A").status, "updated");
+  assert.equal(core.upsertCustomSkin([], { case: "x" }, "A").status, "invalid");
+  assert.equal(
+    core.nextSkinName([{ name: "MY SKIN 1" }, { name: "MY SKIN 3" }]),
+    "MY SKIN 2",
+  );
+});
