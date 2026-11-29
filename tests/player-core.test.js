@@ -903,3 +903,64 @@ test("art cache round-trips, retries old misses and caps size", () => {
   assert.equal(kept.size, 500);
   assert.ok(kept.has("id000000519") && !kept.has("id000000000"));
 });
+
+test("share links round-trip the queue", () => {
+  const ids = ["UqyT8IEBkvY", "OPf0YbXqDm0", "fJ9rUzIMcZQ"];
+  const link = core.buildShareLink(
+    "https://demz07.github.io/pocket-mp3-player/",
+    ids,
+  );
+  assert.equal(
+    link,
+    "https://demz07.github.io/pocket-mp3-player/#share=1.UqyT8IEBkvYOPf0YbXqDm0fJ9rUzIMcZQ",
+  );
+  assert.deepEqual(core.parseShareLink(link), ids);
+  // old hash/query on the base address is dropped
+  assert.equal(
+    core.buildShareLink(
+      "https://x.io/p/index.html?a=1#share=1.zzzzzzzzzzz",
+      ids,
+    ),
+    "https://x.io/p/index.html#share=1.UqyT8IEBkvYOPf0YbXqDm0fJ9rUzIMcZQ",
+  );
+  assert.equal(core.buildShareLink("https://x.io/", []), "");
+  assert.equal(core.buildShareLink("https://x.io/", ["bad"]), "");
+});
+
+test("share links survive messenger junk and bad input", () => {
+  const ids = ["UqyT8IEBkvY", "OPf0YbXqDm0"];
+  const link = core.buildShareLink("https://x.io/", ids);
+  assert.deepEqual(core.parseShareLink(`${link}&fbclid=IwAR0abc`), ids);
+  assert.deepEqual(core.parseShareLink(`check this: ${link} !!`), ids);
+  assert.deepEqual(
+    core.parseShareLink("https://x.io/#share=1.UqyT8IEBkvYUqyT8IEBkvYabc"),
+    ["UqyT8IEBkvY"],
+  );
+  assert.deepEqual(
+    core.parseShareLink("https://x.io/#share=9.UqyT8IEBkvY"),
+    [],
+  );
+  assert.deepEqual(core.parseShareLink("https://x.io/#nothing"), []);
+  assert.deepEqual(core.parseShareLink(null), []);
+});
+
+test("share links cap at MAX_SHARED_TRACKS and dedupe", () => {
+  const many = [];
+  for (let i = 0; i < 520; i++) many.push(`id${String(i).padStart(9, "0")}`);
+  const back = core.parseShareLink(
+    core.buildShareLink("https://x.io/", many.concat(many)),
+  );
+  assert.equal(back.length, core.MAX_SHARED_TRACKS);
+  assert.equal(back[0], "id000000000");
+});
+
+test("parseBulkInput accepts a pasted share link", () => {
+  const link = core.buildShareLink(
+    "https://demz07.github.io/pocket-mp3-player/",
+    ["UqyT8IEBkvY", "OPf0YbXqDm0"],
+  );
+  assert.deepEqual(parseBulkInput(`${link} https://youtu.be/fJ9rUzIMcZQ`), {
+    videoIds: ["UqyT8IEBkvY", "OPf0YbXqDm0", "fJ9rUzIMcZQ"],
+    playlists: [],
+  });
+});
