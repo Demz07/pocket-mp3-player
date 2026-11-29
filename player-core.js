@@ -582,6 +582,47 @@
     return usable.reduce((best, r) => (score(r) < score(best) ? r : best));
   }
 
+  /* Lyrics display options: allowed values (first = default). */
+  const LYRICS_OPTION_VALUES = {
+    view: ["scroll", "focus", "karaoke"],
+    size: ["m", "s", "l"],
+    align: ["left", "center"],
+    art: ["square", "vinyl", "hide"],
+    lcd: ["on", "off"],
+  };
+
+  /* Saved options (JSON string or object) -> complete, valid options. */
+  function normalizeLyricsOptions(raw) {
+    let data = raw;
+    if (typeof raw === "string") {
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        data = null;
+      }
+    }
+    const out = {};
+    Object.keys(LYRICS_OPTION_VALUES).forEach((key) => {
+      const allowed = LYRICS_OPTION_VALUES[key];
+      const v = data && typeof data === "object" ? data[key] : undefined;
+      out[key] = allowed.includes(v) ? v : allowed[0];
+    });
+    return out;
+  }
+
+  /* How far (0..1) the singer is through line `idx` at `time`. A line lasts
+     until the next one starts (or ~4s / the end of the song for the last). */
+  function lyricLineProgress(lines, idx, time, duration) {
+    if (!lines || idx < 0 || idx >= lines.length) return 0;
+    const start = lines[idx].time;
+    let end = idx + 1 < lines.length ? lines[idx + 1].time : start + 4;
+    if (idx + 1 >= lines.length && duration > start) {
+      end = Math.min(end, duration);
+    }
+    if (!(end > start)) return 1;
+    return Math.max(0, Math.min(1, (time - start) / (end - start)));
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -608,6 +649,9 @@
     parseLRC,
     lyricIndexAt,
     pickLyricsMatch,
+    LYRICS_OPTION_VALUES,
+    normalizeLyricsOptions,
+    lyricLineProgress,
   };
 
   if (typeof module === "object" && module.exports) {
