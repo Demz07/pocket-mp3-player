@@ -623,6 +623,78 @@
     return Math.max(0, Math.min(1, (time - start) / (end - start)));
   }
 
+  /* Which queue index will play after the current song, so its lyrics can
+     be fetched ahead of time. Mirrors nextTrack(): repeat replays the same
+     song, shuffle takes the next ID in the bag, normal order skips failed
+     tracks. Returns -1 when it can't be known (e.g. a fresh random pick). */
+  function predictNextIndex(opts) {
+    const o = opts || {};
+    const ids = Array.isArray(o.ids) ? o.ids : [];
+    const n = ids.length;
+    const cur = Number.isInteger(o.currentIndex) ? o.currentIndex : 0;
+    if (!n) return -1;
+    if (o.repeat) return cur >= 0 && cur < n ? cur : -1;
+    const ok = typeof o.isPlayable === "function" ? o.isPlayable : () => true;
+    if (o.shuffle && n > 1) {
+      const curId = ids[cur];
+      const live = new Set(ids);
+      const next = (o.bag || []).find(
+        (id) => live.has(id) && id !== curId && ok(ids.indexOf(id)),
+      );
+      if (next) return ids.indexOf(next);
+      const others = ids.filter((id, i) => id !== curId && ok(i));
+      return others.length === 1 ? ids.indexOf(others[0]) : -1;
+    }
+    return nextPlayableIndex(cur, n, ok);
+  }
+
+  /* Per-video lyrics sync offsets, saved so a song you fixed once stays in
+     sync next time. Keeps the most recent MAX_SAVED_OFFSETS entries. */
+  const MAX_SAVED_OFFSETS = 300;
+  const clampOffset = (v) =>
+    Math.max(-30, Math.min(30, Math.round(Number(v) * 10) / 10));
+
+  function parseLyricsOffsets(raw) {
+    let data = raw;
+    if (typeof raw === "string") {
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        data = null;
+      }
+    }
+    const out = new Map();
+    if (!data || typeof data !== "object" || Array.isArray(data)) return out;
+    Object.keys(data).forEach((id) => {
+      const v = Number(data[id]);
+      if (isVideoId(id) && Number.isFinite(v) && clampOffset(v) !== 0) {
+        out.set(id, clampOffset(v));
+      }
+    });
+    while (out.size > MAX_SAVED_OFFSETS) out.delete(out.keys().next().value);
+    return out;
+  }
+
+  function serializeLyricsOffsets(map) {
+    const entries = [];
+    (map instanceof Map ? map : new Map()).forEach((v, id) => {
+      if (isVideoId(id) && Number.isFinite(Number(v)) && clampOffset(v)) {
+        entries.push([id, clampOffset(v)]);
+      }
+    });
+    return JSON.stringify(
+      Object.fromEntries(entries.slice(-MAX_SAVED_OFFSETS)),
+    );
+  }
+
+  /* Worth retrying a lyrics request? Network failures/timeouts (status 0),
+     "too many requests" and server errors are; "not found"-type answers
+     aren't. */
+  function isRetryableStatus(status) {
+    const s = Number(status) || 0;
+    return s === 0 || s === 408 || s === 425 || s === 429 || s >= 500;
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -652,6 +724,10 @@
     LYRICS_OPTION_VALUES,
     normalizeLyricsOptions,
     lyricLineProgress,
+    predictNextIndex,
+    parseLyricsOffsets,
+    serializeLyricsOffsets,
+    isRetryableStatus,
   };
 
   if (typeof module === "object" && module.exports) {
