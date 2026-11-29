@@ -2960,8 +2960,13 @@
       let lastLoadAt = 0;
       let endedHandledSeq = -1;
       let stallTimer = null;
-      let stallRetrySeq = -1;
-      const STALL_TIMEOUT_MS = 15000;
+      let stallStep = 0; // 0 = not nudged yet, 1 = nudged, 2 = reconnected
+      const STALL_TIMEOUT_MS = 10000;
+      // loadSeq of the song the player has really switched to. Until the new
+      // song reports PLAYING/PAUSED/CUED, YouTube can still return the old
+      // song's time and length, which would throw the lyrics out of sync.
+      let playbackConfirmedSeq = -1;
+      let lastGoodTime = 0; // last position seen while playing (reconnects)
 
       /* =========================================================
            SAVED QUEUE — links you add are kept in localStorage so they
@@ -3229,9 +3234,18 @@
         const badge = $id("lcd-state-badge");
         const disc = $id("spin-disc");
 
+        if (
+          event.data === YT.PlayerState.PLAYING ||
+          event.data === YT.PlayerState.PAUSED ||
+          event.data === YT.PlayerState.CUED
+        ) {
+          playbackConfirmedSeq = loadSeq;
+        }
+
         if (event.data === YT.PlayerState.PLAYING) {
           consecutiveErrorCount = 0;
           clearStallWatchdog();
+          stallStep = 0;
           if (playlist[currentIndex]) playlist[currentIndex].failed = false;
           isPlaying = true;
           if (playBtn) {
@@ -3254,15 +3268,27 @@
           }
 
           const videoData = ytPlayer.getVideoData();
-          if (videoData && videoData.title && playlist[currentIndex]) {
-            if (playlist[currentIndex].title.startsWith("TRACK ")) {
-              playlist[currentIndex].title = videoData.title.toUpperCase();
-              playlist[currentIndex].artist = (
-                videoData.author || "YOUTUBE AUDIO"
-              ).toUpperCase();
+          const playing = playlist[currentIndex];
+          if (videoData && videoData.title && playing) {
+            // Song info never arrived (e.g. noembed failed): use the
+            // player's own title so the LCD and lyrics search can go on.
+            if (needsMetadata(playing)) {
+              const meta = parseTrackTitle(
+                videoData.title,
+                videoData.author || "YOUTUBE AUDIO",
+              );
+              playing.title = meta.title || videoData.title.toUpperCase();
+              playing.artist = meta.artist;
+              scheduleSaveQueue();
             }
             updateLCDDisplay();
           }
+          // Sync the lyrics to the new song right away (not on the next
+          // tick), and fetch the following song's lyrics in advance.
+          refreshLyricsForCurrent();
+          lyricsActiveIdx = -2;
+          updateLyricsHighlight();
+          if (lyricsState.status !== "loading") scheduleLyricsPrefetch();
 
           renderPlaylistUI();
           updateMediaSessionState();
@@ -3285,6 +3311,14 @@
         } else if (event.data === YT.PlayerState.BUFFERING) {
           if (badge) badge.textContent = "LOAD";
           if (led) led.classList.add("busy");
+          // Frozen mid-song? The watchdog nudges, then reconnects, then skips.
+          if (playbackConfirmedSeq === loadSeq && !stallTimer) {
+            lastGoodTime = Math.max(
+              lastGoodTime,
+              currentPlaybackTimes().current,
+            );
+            armStallWatchdog();
+          }
         } else if (event.data === YT.PlayerState.ENDED) {
           handleTrackEnded();
         }
@@ -3341,19 +3375,37 @@
         stallTimer = null;
       }
 
-      /* If a requested song hasn't started after STALL_TIMEOUT_MS, nudge it once
-         with playVideo(); if it still hasn't started, skip to the next song. */
+      /* A song that won't start (or freezes while buffering) is forced to
+         respond in three steps, STALL_TIMEOUT_MS apart:
+           1. nudge it with playVideo()
+           2. reconnect: reload the video from where it was
+           3. give up and skip to the next song */
       function armStallWatchdog() {
         clearStallWatchdog();
         const seq = loadSeq;
         stallTimer = setTimeout(() => {
+          stallTimer = null;
           if (seq !== loadSeq || !ytReady || playlist.length === 0) return;
           const st = ytPlayer.getPlayerState();
           if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.PAUSED) {
             return;
           }
-          if (stallRetrySeq !== seq) {
-            stallRetrySeq = seq;
+          const track = playlist[currentIndex];
+          if (stallStep === 0) {
+            stallStep = 1;
+            ytPlayer.playVideo();
+            armStallWatchdog();
+            return;
+          }
+          if (stallStep === 1 && track) {
+            stallStep = 2;
+            lcdFlash("RECONNECTING...");
+            // Resume where it stopped (a frozen player still reports it).
+            const at = Math.max(lastGoodTime, currentPlaybackTimes().current);
+            ytPlayer.loadVideoById({
+              videoId: track.id,
+              startSeconds: Math.max(0, Math.floor(at)),
+            });
             ytPlayer.playVideo();
             armStallWatchdog();
             return;
@@ -3373,6 +3425,7 @@
           ytPlayer.pauseVideo();
         } else {
           ytPlayer.playVideo();
+          stallStep = 0;
           armStallWatchdog();
         }
       }
@@ -3447,6 +3500,8 @@
         currentIndex = index;
         loadSeq++;
         lastLoadAt = Date.now();
+        lastGoodTime = 0;
+        stallStep = 0;
         clearStallWatchdog();
         const track = playlist[currentIndex];
         resetProgressUI();
@@ -3604,16 +3659,23 @@
           handleTrackEnded();
           return;
         }
-        if (duration > 0) {
-          const pct = Math.min(100, Math.max(0, (current / duration) * 100));
+        const times = currentPlaybackTimes();
+        if (times.duration > 0) {
+          if (ytPlayer.getPlayerState() === YT.PlayerState.PLAYING) {
+            lastGoodTime = times.current;
+          }
+          const pct = Math.min(
+            100,
+            Math.max(0, (times.current / times.duration) * 100),
+          );
           const fill = $id("scrubber-fill");
           const thumb = $id("scrubber-thumb");
           const curEl = $id("time-current");
           const totEl = $id("time-total");
           if (fill) fill.style.width = `${pct}%`;
           if (thumb) thumb.style.left = `${pct}%`;
-          if (curEl) curEl.textContent = formatTime(current);
-          if (totEl) totEl.textContent = formatTime(duration);
+          if (curEl) curEl.textContent = formatTime(times.current);
+          if (totEl) totEl.textContent = formatTime(times.duration);
         }
         updateLyricsHighlight();
       }
@@ -4679,7 +4741,20 @@
       const LYRICS_SCREEN_EXTRA_H = 214; // floating window growth
       let lyricsMode = false;
       const lyricsCache = new Map(); // "id|title|artist" -> result
-      const lyricsOffsets = new Map(); // video id -> seconds
+      const LYRICS_OFFSETS_KEY = "y2k-mp3:lyrics-offsets";
+      let lyricsOffsets = new Map(); // video id -> seconds (saved)
+      try {
+        lyricsOffsets = parseLyricsOffsets(
+          window.localStorage.getItem(LYRICS_OFFSETS_KEY),
+        );
+      } catch (e) {}
+      const LYRICS_TIMEOUT_MS = 8000; // per request
+      const LYRICS_RETRY_DELAYS = [1200, 3000]; // quick retries per request
+      const LYRICS_AUTO_RETRY_MS = 15000; // then keep trying in the background
+      const LYRICS_AUTO_RETRIES = 4;
+      const lyricsAutoRetries = new Map(); // key -> automatic retries used
+      let lyricsAutoRetryTimer = null;
+      let lyricsPrefetch = null; // { key, promise } for the next song
       let lyricsState = { key: null, status: "idle", lines: [] };
       let lyricsActiveIdx = -2;
       let lyricsUserScrollUntil = 0;
@@ -4834,9 +4909,13 @@
       }
 
       function currentPlaybackTimes() {
-        if (!ytReady || !ytPlayer || !ytPlayer.getDuration) {
-          return { current: 0, duration: 0 };
-        }
+        const none = { current: 0, duration: 0 };
+        if (!ytReady || !ytPlayer || !ytPlayer.getDuration) return none;
+        // Don't trust the player until it has really switched songs.
+        if (playbackConfirmedSeq !== loadSeq) return none;
+        const track = playlist[currentIndex];
+        const vd = ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+        if (track && vd && vd.video_id && vd.video_id !== track.id) return none;
         return {
           current: ytPlayer.getCurrentTime() || 0,
           duration: ytPlayer.getDuration() || 0,
@@ -4943,19 +5022,57 @@
         return 0;
       }
 
-      async function loadLyrics(track, key, force) {
-        const seq = ++lyricsReqSeq;
-        lyricsActiveIdx = -2;
-        const cached = !force && lyricsCache.get(key);
-        if (cached) {
-          lyricsState = Object.assign({ key, trackId: track.id }, cached);
-          renderLyrics();
-          return;
-        }
-        lyricsState = { key, trackId: track.id, status: "loading", lines: [] };
-        renderLyrics();
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+      /* One LRCLIB request with a timeout. Network errors, timeouts, "too
+         many requests" and server errors are retried a couple of times.
+         Returns { data }, { error: true } or null (no longer wanted). */
+      async function fetchLyricsSearch(params, isWanted) {
+        for (let attempt = 0; ; attempt++) {
+          let status = 0;
+          const ctrl =
+            typeof AbortController === "function"
+              ? new AbortController()
+              : null;
+          const timer = setTimeout(
+            () => ctrl && ctrl.abort(),
+            LYRICS_TIMEOUT_MS,
+          );
+          try {
+            const res = await fetch(
+              `${LYRICS_API}?${params}`,
+              ctrl ? { signal: ctrl.signal } : undefined,
+            );
+            status = res.status;
+            if (res.ok) {
+              const data = await res.json();
+              clearTimeout(timer);
+              return isWanted() ? { data } : null;
+            }
+          } catch (e) {
+            status = 0; // offline, timed out, CORS or bad JSON
+          }
+          clearTimeout(timer);
+          if (!isWanted()) return null;
+          if (
+            !isRetryableStatus(status) ||
+            attempt >= LYRICS_RETRY_DELAYS.length
+          ) {
+            return { error: true, status };
+          }
+          await sleep(LYRICS_RETRY_DELAYS[attempt]);
+          if (!isWanted()) return null;
+        }
+      }
+
+      /* Finds lyrics for a track. opts.getDuration gives the video length
+         (0 when unknown); opts.allowStrict enables the risky title-only
+         search, which needs that length. Returns an entry, or null if the
+         search was cancelled. */
+      async function searchLyrics(track, opts) {
+        const { isWanted, getDuration, allowStrict } = opts;
         const q = cleanLyricsQuery(track.title, track.artist);
+        if (!q.track) return { status: "notfound", lines: [] };
         const attempts = [];
         if (q.artist) {
           attempts.push({ track_name: q.track, artist_name: q.artist });
@@ -4963,48 +5080,152 @@
         }
         // Title only: risky (same name, other song), so only accept a
         // result whose length matches the video.
-        attempts.push({ track_name: q.track, strict: true });
+        if (allowStrict) attempts.push({ track_name: q.track, strict: true });
 
-        let entry = null;
         let reached = false;
         for (const a of attempts) {
-          if (!q.track) break;
-          let duration = currentPlaybackTimes().duration;
+          let duration = getDuration();
           if (a.strict && !duration) duration = await waitForDuration(4000);
-          if (seq !== lyricsReqSeq) return;
+          if (!isWanted()) return null;
           if (a.strict && !duration) continue;
           const params = new URLSearchParams();
           ["track_name", "artist_name", "q"].forEach((k) => {
             if (a[k]) params.set(k, a[k]);
           });
-          try {
-            const res = await fetch(`${LYRICS_API}?${params}`);
-            if (seq !== lyricsReqSeq) return;
-            if (!res.ok) continue;
-            const data = await res.json();
-            if (seq !== lyricsReqSeq) return;
-            reached = true;
-            const match = pickLyricsMatch(
-              data,
-              duration,
-              a.strict ? 15 : Infinity,
-            );
-            if (match) {
-              entry = buildLyricsEntry(match, data, duration > 0);
-              entry.strict = !!a.strict;
-              break;
-            }
-          } catch (e) {
-            if (seq !== lyricsReqSeq) return;
+          const r = await fetchLyricsSearch(params, isWanted);
+          if (!r) return null;
+          if (r.error) continue;
+          reached = true;
+          const match = pickLyricsMatch(
+            r.data,
+            duration,
+            a.strict ? 15 : Infinity,
+          );
+          if (match) {
+            const entry = buildLyricsEntry(match, r.data, duration > 0);
+            entry.strict = !!a.strict;
+            return entry;
           }
         }
-        if (seq !== lyricsReqSeq) return;
-        if (!entry) {
-          entry = { status: reached ? "notfound" : "error", lines: [] };
+        return { status: reached ? "notfound" : "error", lines: [] };
+      }
+
+      async function loadLyrics(track, key, force) {
+        const seq = ++lyricsReqSeq;
+        const isWanted = () => seq === lyricsReqSeq;
+        lyricsActiveIdx = -2;
+        clearTimeout(lyricsAutoRetryTimer);
+        let cached = !force && lyricsCache.get(key);
+        if (!cached && !force && lyricsPrefetch && lyricsPrefetch.key === key) {
+          // Already being fetched in advance: wait for that request.
+          lyricsState = {
+            key,
+            trackId: track.id,
+            status: "loading",
+            lines: [],
+          };
+          renderLyrics();
+          await lyricsPrefetch.promise;
+          if (!isWanted()) return;
+          cached = lyricsCache.get(key);
         }
-        if (entry.status !== "error") lyricsCache.set(key, entry);
-        lyricsState = Object.assign({ key, trackId: track.id }, entry);
+        if (!cached) {
+          lyricsState = {
+            key,
+            trackId: track.id,
+            status: "loading",
+            lines: [],
+          };
+          renderLyrics();
+          cached = await searchLyrics(track, {
+            isWanted,
+            getDuration: () => currentPlaybackTimes().duration,
+            allowStrict: true,
+          });
+          if (!cached || !isWanted()) return;
+          if (cached.status !== "error") {
+            lyricsCache.set(key, cached);
+            lyricsAutoRetries.delete(key);
+          }
+        }
+        lyricsState = Object.assign({ key, trackId: track.id }, cached);
         renderLyrics();
+        updateLyricsHighlight();
+        if (cached.status === "error") scheduleLyricsAutoRetry(key);
+        else scheduleLyricsPrefetch();
+      }
+
+      /* Lyrics service unreachable: keep trying in the background (and as
+         soon as the browser is back online) instead of waiting for a tap. */
+      function lyricsRetriesLeft(key) {
+        return LYRICS_AUTO_RETRIES - (lyricsAutoRetries.get(key) || 0);
+      }
+      function scheduleLyricsAutoRetry(key) {
+        clearTimeout(lyricsAutoRetryTimer);
+        const used = lyricsAutoRetries.get(key) || 0;
+        if (used >= LYRICS_AUTO_RETRIES) return;
+        lyricsAutoRetries.set(key, used + 1);
+        lyricsAutoRetryTimer = setTimeout(
+          () => {
+            if (
+              lyricsMode &&
+              lyricsState.key === key &&
+              lyricsState.status === "error"
+            ) {
+              refreshLyricsForCurrent(true);
+            }
+          },
+          LYRICS_AUTO_RETRY_MS * (used + 1),
+        );
+      }
+      window.addEventListener("online", () => {
+        if (lyricsMode && lyricsState.status === "error") {
+          refreshLyricsForCurrent(true);
+        }
+      });
+
+      /* Fetch the next song's lyrics while this one plays, so they're ready
+         (and synced) the moment it starts. The title-only search needs the
+         video length, so it's left for when the song actually plays. */
+      function scheduleLyricsPrefetch() {
+        if (!lyricsMode || playlist.length < 2) return;
+        const idx = predictNextIndex({
+          ids: playlist.map((t) => t.id),
+          currentIndex,
+          shuffle: isShuffle,
+          repeat: isRepeat,
+          bag: shuffleBag,
+          isPlayable: (i) => !!playlist[i] && !playlist[i].failed,
+        });
+        const track = playlist[idx];
+        if (idx === currentIndex || !track || needsMetadata(track)) return;
+        const key = `${track.id}|${track.title}|${track.artist}`;
+        if (
+          lyricsCache.has(key) ||
+          (lyricsPrefetch && lyricsPrefetch.key === key)
+        ) {
+          return;
+        }
+        const promise = searchLyrics(track, {
+          isWanted: () => true,
+          getDuration: () => 0,
+          allowStrict: false,
+        })
+          .then((entry) => {
+            // Only keep real finds; a miss gets the full search on play.
+            if (
+              entry &&
+              (entry.status === "ok" || entry.status === "instrumental")
+            ) {
+              lyricsCache.set(key, entry);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (lyricsPrefetch && lyricsPrefetch.key === key)
+              lyricsPrefetch = null;
+          });
+        lyricsPrefetch = { key, promise };
       }
 
       function lyricsMessage(container, main, sub, opts = {}) {
@@ -5075,7 +5296,9 @@
             lyricsMessage(
               container,
               "COULDN'T REACH THE LYRICS SERVICE",
-              "CHECK YOUR CONNECTION",
+              lyricsRetriesLeft(st.key) > 0
+                ? "RETRYING AUTOMATICALLY..."
+                : "CHECK YOUR CONNECTION",
               { retry: true },
             );
             return;
@@ -5177,7 +5400,14 @@
         const id = lyricsState.trackId;
         if (!id) return;
         const next = Math.round((lyricsOffsetFor(id) + delta) * 10) / 10;
-        lyricsOffsets.set(id, Math.max(-30, Math.min(30, next)));
+        lyricsOffsets.delete(id); // re-insert as the most recent
+        if (next) lyricsOffsets.set(id, Math.max(-30, Math.min(30, next)));
+        try {
+          window.localStorage.setItem(
+            LYRICS_OFFSETS_KEY,
+            serializeLyricsOffsets(lyricsOffsets),
+          );
+        } catch (e) {}
         updateLyricsOffsetLabel();
         lyricsActiveIdx = -2;
         lyricsUserScrollUntil = 0;
@@ -6373,6 +6603,11 @@
       // Re-render when the tab is hidden/shown (the canvas switches between the
       // LCD view and the full hardware frame used while floating).
       document.addEventListener("visibilitychange", () => {
+        // Background tabs throttle timers: catch the lyrics/time up at once.
+        if (!document.hidden && ytReady) {
+          lyricsUserScrollUntil = 0;
+          updateProgressUI();
+        }
         renderHardwareUIFrame();
       });
 

@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const core = require("../player-core.js");
 const {
   parseBulkInput,
   extractSeedFromMixId,
@@ -609,4 +610,86 @@ test("lyricLineProgress measures how far through the current line we are", () =>
   assert.equal(lyricLineProgress(lines, 2, 21, 22), 0.5);
   assert.equal(lyricLineProgress(lines, -1, 5, 60), 0);
   assert.equal(lyricLineProgress([], 0, 5, 60), 0);
+});
+
+test("predictNextIndex mirrors nextTrack for preloading lyrics", () => {
+  const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"];
+  assert.equal(core.predictNextIndex({ ids, currentIndex: 0 }), 1);
+  assert.equal(core.predictNextIndex({ ids, currentIndex: 2 }), 0);
+  assert.equal(
+    core.predictNextIndex({ ids, currentIndex: 0, isPlayable: (i) => i !== 1 }),
+    2,
+  );
+  assert.equal(
+    core.predictNextIndex({ ids, currentIndex: 1, repeat: true }),
+    1,
+  );
+  assert.equal(
+    core.predictNextIndex({
+      ids,
+      currentIndex: 0,
+      shuffle: true,
+      bag: ["zzzzzzzzzzz", "aaaaaaaaaaa", "ccccccccccc"],
+    }),
+    2,
+  );
+  // Empty bag: next is a random pick, so it can't be predicted.
+  assert.equal(
+    core.predictNextIndex({ ids, currentIndex: 0, shuffle: true, bag: [] }),
+    -1,
+  );
+  // ...unless only one other song is left.
+  assert.equal(
+    core.predictNextIndex({
+      ids: ids.slice(0, 2),
+      currentIndex: 0,
+      shuffle: true,
+      bag: [],
+    }),
+    1,
+  );
+  assert.equal(core.predictNextIndex({ ids: [], currentIndex: 0 }), -1);
+  assert.equal(
+    core.predictNextIndex({ ids, currentIndex: 0, isPlayable: () => false }),
+    -1,
+  );
+});
+
+test("lyrics offsets round-trip, clamp and drop junk", () => {
+  const m = core.parseLyricsOffsets(
+    JSON.stringify({
+      aaaaaaaaaaa: 1.25,
+      bbbbbbbbbbb: -99,
+      ccccccccccc: 0,
+      "bad id": 3,
+      ddddddddddd: "x",
+    }),
+  );
+  assert.deepEqual(
+    [...m.entries()],
+    [
+      ["aaaaaaaaaaa", 1.3],
+      ["bbbbbbbbbbb", -30],
+    ],
+  );
+  assert.deepEqual(
+    [...core.parseLyricsOffsets(core.serializeLyricsOffsets(m)).entries()],
+    [...m.entries()],
+  );
+  assert.equal(core.parseLyricsOffsets("{nope").size, 0);
+  assert.equal(core.parseLyricsOffsets(null).size, 0);
+  const big = new Map();
+  for (let i = 0; i < 320; i++) big.set(`id${String(i).padStart(9, "0")}`, 1);
+  const kept = core.parseLyricsOffsets(core.serializeLyricsOffsets(big));
+  assert.equal(kept.size, 300);
+  assert.ok(kept.has("id000000319") && !kept.has("id000000000"));
+});
+
+test("isRetryableStatus", () => {
+  [0, 408, 429, 500, 502, 503].forEach((s) =>
+    assert.equal(core.isRetryableStatus(s), true, String(s)),
+  );
+  [200, 400, 403, 404].forEach((s) =>
+    assert.equal(core.isRetryableStatus(s), false, String(s)),
+  );
 });
