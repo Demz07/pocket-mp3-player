@@ -821,6 +821,10 @@
         transform: translateY(1px);
         box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
       }
+      .drawer-tab.info-tab {
+        flex: 0 0 auto;
+        padding: 5px 7px;
+      }
       .drawer-close-btn {
         background: #b93838;
         color: #fff;
@@ -871,6 +875,133 @@
       }
       .speaker-grille {
         animation: uiFade 0.3s ease-out;
+      }
+
+      /* About / info screen */
+      .info-box {
+        background: var(--lcd-bg);
+        border: 2px solid var(--case-border);
+        border-radius: 6px;
+        max-height: 318px;
+        overflow-y: auto;
+        padding: 9px 10px 10px;
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+        color: var(--lcd-ink);
+        font-family: "Silkscreen", monospace;
+        font-size: 9px;
+        line-height: 1.45;
+        background-image:
+          linear-gradient(rgba(0, 0, 0, 0.05) 50%, transparent 50%),
+          linear-gradient(90deg, rgba(0, 0, 0, 0.035) 50%, transparent 50%);
+        background-size:
+          100% 3px,
+          3px 100%;
+      }
+      .info-box::-webkit-scrollbar {
+        width: 8px;
+      }
+      .info-box::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.12);
+      }
+      .info-box::-webkit-scrollbar-thumb {
+        background: var(--lcd-ink);
+      }
+      .info-head {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding-bottom: 7px;
+        margin-bottom: 6px;
+        border-bottom: 2px solid var(--lcd-ink);
+      }
+      .info-badge {
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+        border-radius: 4px;
+      }
+      .info-badge .px-icon {
+        width: 16px;
+        height: 16px;
+      }
+      .info-title {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        line-height: 1.1;
+      }
+      .info-tagline {
+        font-size: 8px;
+        opacity: 0.8;
+      }
+      .info-rows {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 10px;
+        row-gap: 2px;
+        margin: 0;
+      }
+      .info-rows dt {
+        opacity: 0.7;
+      }
+      .info-rows dd {
+        margin: 0;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+      .info-dev {
+        font-size: 10px;
+      }
+      .info-box a {
+        color: inherit;
+        text-underline-offset: 2px;
+      }
+      .info-sec {
+        margin: 8px 0 3px;
+        padding: 1px 4px;
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+        font-weight: 700;
+        font-size: 8px;
+        letter-spacing: 0.5px;
+        display: inline-block;
+        border-radius: 2px;
+      }
+      .info-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 8px;
+        row-gap: 2px;
+      }
+      .info-list b {
+        text-align: center;
+        min-width: 14px;
+      }
+      .info-list li {
+        display: contents;
+      }
+      .info-box p {
+        margin: 0;
+      }
+      .info-fine {
+        margin-top: 8px !important;
+        font-size: 8px;
+        opacity: 0.75;
+      }
+      .info-foot {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px dashed var(--lcd-ink);
+        text-align: center;
+        font-size: 8px;
+        font-weight: 700;
       }
 
       /* Playlist Matrix Box */
@@ -2411,6 +2542,9 @@
         #app-container {
           --lyr-view-h: 184px;
         }
+        .drawer-tab.info-tab .info-tab-label {
+          display: none;
+        }
         .lyrics-screen {
           grid-template-columns: 86px minmax(0, 1fr);
           column-gap: 8px;
@@ -2823,6 +2957,18 @@
             <span>SKIN / COLORS</span>
           </button>
           <button
+            class="drawer-tab info-tab"
+            id="tab-btn-info"
+            onclick="switchTab('info')"
+            title="About this player"
+            aria-label="About this player"
+          >
+            <svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M5 1h2v2H5V1zM4 4h3v5h1v2H4V9h1V6H4V4z" />
+            </svg>
+            <span class="info-tab-label">INFO</span>
+          </button>
+          <button
             class="drawer-close-btn"
             onclick="closeDrawer()"
             title="Close Drawer"
@@ -3101,6 +3247,77 @@
               <span>COLOR ART MODE</span>
               <span class="hw-chk-box"></span>
             </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: ABOUT THIS PLAYER -->
+        <div class="tab-content" id="tab-info">
+          <div class="info-box">
+            <div class="info-head">
+              <span class="info-badge" aria-hidden="true">
+                <svg class="px-icon" viewBox="0 0 12 12">
+                  <path
+                    d="M4 1h7v8H10v1H8V9H7V8h1V7h2V3H5v6H4v1H2V9H1V8h1V7h2V1z"
+                  />
+                </svg>
+              </span>
+              <div>
+                <div class="info-title">Y2K POCKET MP3</div>
+                <div class="info-tagline">RETRO YOUTUBE MUSIC PLAYER</div>
+              </div>
+            </div>
+            <dl class="info-rows">
+              <dt>DEV</dt>
+              <dd class="info-dev">DAVE QUIBRAL PETALLANO</dd>
+              <dt>VERSION</dt>
+              <dd><span id="info-version">1.14.0</span> (NOV 2026)</dd>
+              <dt>WORKS ON</dt>
+              <dd>PHONE / TABLET / DESKTOP</dd>
+              <dt>IN QUEUE</dt>
+              <dd id="info-queue">4 SONGS</dd>
+              <dt>SOURCE</dt>
+              <dd>
+                <a
+                  href="https://github.com/Demz07/pocket-mp3-player"
+                  target="_blank"
+                  rel="noopener"
+                  >GITHUB / DEMZ07</a
+                >
+              </dd>
+            </dl>
+
+            <div class="info-sec">QUICK GUIDE</div>
+            <ul class="info-list">
+              <li>
+                <b>+</b><span>ADD YOUTUBE LINKS, PLAYLISTS AND MIXES</span>
+              </li>
+              <li><b>&hearts;</b><span>CHANGE SKINS AND COLORS</span></li>
+              <li>
+                <b>LYRICS</b><span>SYNCED LYRICS (AA = TEXT OPTIONS)</span>
+              </li>
+              <li>
+                <b>FLOAT</b><span>POP THE PLAYER OUT OVER OTHER APPS</span>
+              </li>
+              <li><b>SHARE</b><span>SEND YOUR QUEUE TO A FRIEND</span></li>
+            </ul>
+
+            <div class="info-sec">POWERED BY</div>
+            <p>
+              YOUTUBE PLAYER / LRCLIB (LYRICS) / ITUNES + DEEZER (ALBUM ART) /
+              NOEMBED (SONG NAMES)
+            </p>
+
+            <div class="info-sec">YOUR DATA</div>
+            <p>
+              YOUR QUEUE AND SETTINGS ARE SAVED ONLY IN THIS BROWSER. NO ACCOUNT
+              OR SIGN-UP. SHARE LINKS CONTAIN ONLY THE SONG LIST.
+            </p>
+
+            <p class="info-fine">
+              NOT AFFILIATED WITH YOUTUBE. ALL SONGS AND ALBUM ART BELONG TO
+              THEIR OWNERS.
+            </p>
+            <div class="info-foot">&copy; 2026 DAVE QUIBRAL PETALLANO</div>
           </div>
         </div>
       </div>
@@ -4877,6 +5094,7 @@
         const container = $id("playlist-list");
         const countEl = $id("pl-count");
         if (countEl) countEl.textContent = playlist.length;
+        renderInfoTab();
 
         const matches = filterTrackIndices(playlist, queueQuery);
         const searching = queueQuery.trim() !== "";
@@ -5019,18 +5237,24 @@
         resizeFloatingWidgetWindow(false);
       }
 
-      function switchTab(tabName) {
-        const tabPl = $id("tab-playlist");
-        const tabCu = $id("tab-customize");
-        const btnTabPl = $id("tab-btn-playlist");
-        const btnTabCu = $id("tab-btn-customize");
+      const DRAWER_TABS = ["playlist", "customize", "info"];
 
-        if (tabPl) tabPl.classList.toggle("active", tabName === "playlist");
-        if (tabCu) tabCu.classList.toggle("active", tabName === "customize");
-        if (btnTabPl)
-          btnTabPl.classList.toggle("active", tabName === "playlist");
-        if (btnTabCu)
-          btnTabCu.classList.toggle("active", tabName === "customize");
+      function renderInfoTab() {
+        const queueEl = $id("info-queue");
+        if (queueEl) {
+          const n = playlist.length;
+          queueEl.textContent = `${n} SONG${n === 1 ? "" : "S"}`;
+        }
+      }
+
+      function switchTab(tabName) {
+        DRAWER_TABS.forEach((name) => {
+          const tab = $id(`tab-${name}`);
+          const btn = $id(`tab-btn-${name}`);
+          if (tab) tab.classList.toggle("active", tabName === name);
+          if (btn) btn.classList.toggle("active", tabName === name);
+        });
+        if (tabName === "info") renderInfoTab();
 
         const btnPlus = $id("btn-plus");
         const btnHeart = $id("btn-heart");
