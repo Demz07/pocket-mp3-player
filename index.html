@@ -3893,8 +3893,14 @@
           titleEl.textContent = `${num}. ${track.artist} - ${track.title}.MP3`;
         if (artistEl) artistEl.textContent = track.artist;
         if (idxEl) idxEl.textContent = `${num}/${tot}`;
-        if (thumbImg)
-          thumbImg.src = `https://i.ytimg.com/vi/${track.id}/mqdefault.jpg`;
+        if (thumbImg) {
+          setArtImage(
+            thumbImg,
+            officialArtFor(track.id),
+            youtubeThumb(track.id, "mqdefault"),
+          );
+        }
+        refreshTrackArt(track);
         updateMediaSessionState();
         refreshLyricsForCurrent();
         renderHardwareUIFrame();
@@ -5397,19 +5403,36 @@
         }
         if (!img) return;
         const id = track ? track.id : "";
-        if (img.dataset.vid === id) return;
-        img.dataset.vid = id;
+        const official = officialArtFor(id);
+        const key = `${id}|${official}`;
+        if (img.dataset.vid === key) return;
+        const songChanged = img.dataset.id !== id;
+        img.dataset.vid = key;
+        img.dataset.id = id;
         img.classList.remove("broken");
-        replayAnimation(songEl);
-        replayAnimation(artistEl);
-        if (id) img.classList.add("loading");
+        if (songChanged) {
+          replayAnimation(songEl);
+          replayAnimation(artistEl);
+          if (id) img.classList.add("loading");
+        }
         if (!id) {
           img.removeAttribute("src");
           if (bg) bg.style.backgroundImage = "none";
           return;
         }
-        const medium = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-        if (bg) bg.style.backgroundImage = `url("${medium}")`;
+        const medium = youtubeThumb(id, "mqdefault");
+        if (bg) bg.style.backgroundImage = `url("${official || medium}")`;
+        if (official) {
+          // Official square cover; the video thumbnail if it won't load.
+          img.onerror = () => {
+            img.onerror = null;
+            img.src = medium;
+            if (bg) bg.style.backgroundImage = `url("${medium}")`;
+          };
+          img.onload = () => img.classList.remove("loading");
+          img.src = official;
+          return;
+        }
         // Try the sharp 1280x720 thumbnail; YouTube serves a 120x90 grey
         // placeholder (or a 404) when it doesn't exist, so fall back.
         img.dataset.fallback = "";
@@ -6166,15 +6189,208 @@
         });
       }
 
+      let canvasArtSrc = "";
       function loadCanvasArt(videoId) {
-        canvasArtLoaded = false;
-        canvasArtImg = new Image();
-        canvasArtImg.crossOrigin = "anonymous";
-        canvasArtImg.onload = () => {
-          canvasArtLoaded = true;
-          renderHardwareUIFrame();
+        const fallback = youtubeThumb(videoId, "mqdefault");
+        const wanted = officialArtFor(videoId) || fallback;
+        if (wanted === canvasArtSrc) return;
+        canvasArtSrc = wanted;
+        const load = (src) => {
+          canvasArtLoaded = false;
+          const img = new Image();
+          canvasArtImg = img;
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            if (canvasArtImg !== img) return;
+            canvasArtLoaded = true;
+            renderHardwareUIFrame();
+          };
+          img.onerror = () => {
+            // Official cover unavailable: use the video thumbnail.
+            if (canvasArtImg === img && src !== fallback) load(fallback);
+          };
+          img.src = `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=160&h=160&fit=cover`;
         };
-        canvasArtImg.src = `https://wsrv.nl/?url=https://i.ytimg.com/vi/${videoId}/mqdefault.jpg&w=160&h=160&fit=cover`;
+        load(wanted);
+      }
+
+      /* ---------- Official album art ----------
+         The song's official cover (iTunes, then Deezer) replaces the YouTube
+         thumbnail everywhere the player shows art. Only a result with the
+         same song name AND artist is accepted; anything else - no match,
+         services unreachable, image fails to load - keeps the video's own
+         thumbnail. Lookups are saved per video. */
+      const ART_STORAGE_KEY = "y2k-mp3:art";
+      const ART_TIMEOUT_MS = 7000;
+      let artCache = new Map();
+      try {
+        artCache = parseArtCache(window.localStorage.getItem(ART_STORAGE_KEY));
+      } catch (e) {}
+      const artLookups = new Map(); // video id -> pending Promise<url>
+      const artRetryAt = new Map(); // video id -> no retry before (offline)
+      let jsonpSeq = 0;
+
+      function youtubeThumb(id, quality = "mqdefault") {
+        return `https://i.ytimg.com/vi/${id}/${quality}.jpg`;
+      }
+      function officialArtFor(id) {
+        const e = id && artCache.get(id);
+        return e && e.u ? e.u : "";
+      }
+      function saveArtCache() {
+        try {
+          window.localStorage.setItem(
+            ART_STORAGE_KEY,
+            serializeArtCache(artCache),
+          );
+        } catch (e) {}
+      }
+
+      /* iTunes and Deezer don't allow cross-site fetch(), but both answer
+         JSONP (a script that calls our callback). */
+      function jsonp(url, callbackParam) {
+        return new Promise((resolve, reject) => {
+          const name = `__y2kArt${jsonpSeq++}_${Date.now().toString(36)}`;
+          const script = document.createElement("script");
+          let done = false;
+          const finish = (err, data) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            // A late reply must not hit an undefined function.
+            window[name] = () => {};
+            setTimeout(() => {
+              try {
+                delete window[name];
+              } catch (e) {}
+            }, 30000);
+            script.remove();
+            if (err) reject(err);
+            else resolve(data);
+          };
+          const timer = setTimeout(
+            () => finish(new Error("timeout")),
+            ART_TIMEOUT_MS,
+          );
+          window[name] = (data) => finish(null, data);
+          script.onerror = () => finish(new Error("network"));
+          script.async = true;
+          script.src = `${url}&${callbackParam}=${name}`;
+          document.head.appendChild(script);
+        });
+      }
+
+      function lookupOfficialArt(track) {
+        if (!track || !isVideoId(track.id) || needsMetadata(track)) {
+          return Promise.resolve("");
+        }
+        if (artCache.has(track.id)) {
+          return Promise.resolve(officialArtFor(track.id));
+        }
+        if (artLookups.has(track.id)) return artLookups.get(track.id);
+        if (Date.now() < (artRetryAt.get(track.id) || 0)) {
+          return Promise.resolve("");
+        }
+        const query = artSearchQuery(track.title, track.artist);
+        if (!query) return Promise.resolve("");
+        const id = track.id;
+        const pending = (async () => {
+          let url = "";
+          let reached = false;
+          try {
+            const reply = await jsonp(
+              "https://itunes.apple.com/search?media=music&entity=song&limit=15&term=" +
+                encodeURIComponent(`${query.artist} ${query.track}`),
+              "callback",
+            );
+            reached = true;
+            url = pickItunesArt(reply, query);
+          } catch (e) {}
+          if (!url) {
+            try {
+              const reply = await jsonp(
+                "https://api.deezer.com/search?output=jsonp&limit=15&q=" +
+                  encodeURIComponent(
+                    `artist:"${query.artist}" track:"${query.track}"`,
+                  ),
+                "callback",
+              );
+              if (reply && !reply.error) reached = true;
+              url = pickDeezerArt(reply, query);
+            } catch (e) {}
+          }
+          // Save finds, and misses only when a service really answered
+          // (offline -> try again next time).
+          if (url || reached) {
+            artCache.delete(id);
+            artCache.set(id, { u: url, t: Date.now() });
+            saveArtCache();
+          } else {
+            artRetryAt.set(id, Date.now() + 60000);
+          }
+          return url;
+        })();
+        artLookups.set(id, pending);
+        pending.finally(() => artLookups.delete(id));
+        return pending;
+      }
+
+      /* Shows `official` (falling back to `fallback` if it fails to load). */
+      function setArtImage(img, official, fallback) {
+        const want = official || fallback;
+        if (img.dataset.want === want && img.getAttribute("src")) return;
+        img.dataset.want = want;
+        img.onerror = official
+          ? () => {
+              if (img.dataset.want !== want) return;
+              img.onerror = null;
+              img.dataset.want = fallback;
+              img.src = fallback;
+            }
+          : null;
+        img.src = want;
+      }
+
+      /* Called whenever the current song is (re)displayed. */
+      function refreshTrackArt(track) {
+        if (!track) return;
+        loadCanvasArt(track.id);
+        if (artCache.has(track.id)) {
+          prefetchNextArt();
+          return;
+        }
+        lookupOfficialArt(track).then((url) => {
+          const now = playlist[currentIndex];
+          if (url && now && now.id === track.id) {
+            const thumb = $id("art-thumb-img");
+            if (thumb) {
+              setArtImage(thumb, url, youtubeThumb(now.id, "mqdefault"));
+            }
+            loadCanvasArt(now.id);
+            if (lyricsMode) updateLyricsHeader(now);
+            updateMediaSessionState();
+            renderHardwareUIFrame();
+          }
+          prefetchNextArt();
+        });
+      }
+
+      /* Look up (and pre-load) the next song's cover so it appears at once. */
+      function prefetchNextArt() {
+        if (playlist.length < 2) return;
+        const idx = predictNextIndex({
+          ids: playlist.map((t) => t.id),
+          currentIndex,
+          shuffle: isShuffle,
+          repeat: isRepeat,
+          bag: shuffleBag,
+          isPlayable: (i) => !!playlist[i] && !playlist[i].failed,
+        });
+        const next = playlist[idx];
+        if (idx === currentIndex || !next || artCache.has(next.id)) return;
+        lookupOfficialArt(next).then((url) => {
+          if (url) new Image().src = url;
+        });
       }
 
       /* ---------- Canvas sizing ----------
@@ -6951,13 +7167,21 @@
             title: track.title,
             artist: track.artist,
             album: "Y2K POCKET MP3 WIDGET",
-            artwork: [
-              {
-                src: `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`,
-                sizes: "480x360",
-                type: "image/jpeg",
-              },
-            ],
+            artwork: officialArtFor(track.id)
+              ? [
+                  {
+                    src: officialArtFor(track.id),
+                    sizes: "600x600",
+                    type: "image/jpeg",
+                  },
+                ]
+              : [
+                  {
+                    src: youtubeThumb(track.id, "hqdefault"),
+                    sizes: "480x360",
+                    type: "image/jpeg",
+                  },
+                ],
           });
           navigator.mediaSession.playbackState = isPlaying
             ? "playing"

@@ -639,6 +639,98 @@
     );
   }
 
+  /* ---------- Official album art (iTunes / Deezer) ---------- */
+
+  /* What to search for, from a YouTube-style title/channel. No artist ->
+     no search (a title alone too often finds someone else's cover). */
+  function artSearchQuery(title, artist) {
+    const q = cleanLyricsQuery(title, artist);
+    if (!q.track || !q.artist) return null;
+    return q;
+  }
+
+  const ART_NOISE =
+    /karaoke|tribute|instrumental version|made famous|cover version|in the style of/i;
+
+  /* iTunes "100x100bb" artwork URL -> the same image at `size` px. */
+  function upscaleItunesArt(url, size = 600) {
+    const u = String(url || "");
+    if (!/^https:\/\//.test(u)) return "";
+    return u.replace(
+      /\/\d+x\d+(bb)?(-\d+)?\.(jpg|png|webp)$/i,
+      `/${size}x${size}bb.jpg`,
+    );
+  }
+
+  /* Best official cover in an iTunes search reply, or "" when no result is
+     clearly the same song by the same artist. */
+  function pickItunesArt(reply, query) {
+    if (!query) return "";
+    const list = reply && Array.isArray(reply.results) ? reply.results : [];
+    for (const r of list) {
+      if (!r || (r.kind && r.kind !== "song")) continue;
+      if (!isSameSongName(r.trackName, query.track)) continue;
+      if (!isSameSongName(r.artistName, query.artist)) continue;
+      if (ART_NOISE.test(`${r.artistName} ${r.collectionName || ""}`)) continue;
+      const url = upscaleItunesArt(r.artworkUrl100 || r.artworkUrl60, 600);
+      if (url) return url;
+    }
+    return "";
+  }
+
+  /* Same for a Deezer search reply. */
+  function pickDeezerArt(reply, query) {
+    if (!query) return "";
+    const list = reply && Array.isArray(reply.data) ? reply.data : [];
+    for (const r of list) {
+      if (!r || !r.album) continue;
+      const name = r.title_short || r.title;
+      if (!isSameSongName(name, query.track)) continue;
+      if (!r.artist || !isSameSongName(r.artist.name, query.artist)) continue;
+      if (ART_NOISE.test(`${r.artist.name} ${r.album.title || ""}`)) continue;
+      const url = r.album.cover_xl || r.album.cover_big || r.album.cover_medium;
+      if (/^https:\/\//.test(url || "")) return url;
+    }
+    return "";
+  }
+
+  /* Saved lookups: video id -> { u: cover URL ("" = none found), t: time }.
+     Misses are retried after a few days; keeps the newest MAX entries. */
+  const MAX_SAVED_ART = 500;
+  const ART_MISS_TTL_MS = 3 * 24 * 3600 * 1000;
+  function parseArtCache(raw, now = Date.now()) {
+    let data = raw;
+    if (typeof raw === "string") {
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        data = null;
+      }
+    }
+    const out = new Map();
+    if (!data || typeof data !== "object" || Array.isArray(data)) return out;
+    Object.keys(data).forEach((id) => {
+      const e = data[id];
+      if (!isVideoId(id) || !e || typeof e !== "object") return;
+      const u = typeof e.u === "string" ? e.u : null;
+      const t = Number(e.t) || 0;
+      if (u === null || (u && !/^https:\/\//.test(u))) return;
+      if (!u && now - t > ART_MISS_TTL_MS) return; // retry old misses
+      out.set(id, { u, t });
+    });
+    while (out.size > MAX_SAVED_ART) out.delete(out.keys().next().value);
+    return out;
+  }
+  function serializeArtCache(map) {
+    const entries = [];
+    (map instanceof Map ? map : new Map()).forEach((e, id) => {
+      if (isVideoId(id) && e && typeof e.u === "string") {
+        entries.push([id, { u: e.u, t: Number(e.t) || 0 }]);
+      }
+    });
+    return JSON.stringify(Object.fromEntries(entries.slice(-MAX_SAVED_ART)));
+  }
+
   /* Lyrics display options: allowed values (first = default). */
   const LYRICS_OPTION_VALUES = {
     view: ["scroll", "focus", "karaoke"],
@@ -782,6 +874,12 @@
     lyricIndexAt,
     pickLyricsMatch,
     isSameSongName,
+    artSearchQuery,
+    upscaleItunesArt,
+    pickItunesArt,
+    pickDeezerArt,
+    parseArtCache,
+    serializeArtCache,
     mergeLyricsResults,
     lyricsLengthGap,
     tapSyncOffset,

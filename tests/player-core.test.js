@@ -754,3 +754,152 @@ test("tapSyncOffset lines the tapped line up with now", () => {
   assert.equal(core.tapSyncOffset(0, 500), -core.MAX_LYRICS_OFFSET);
   assert.equal(core.tapSyncOffset(NaN, 1), 0);
 });
+
+test("artSearchQuery needs a song and an artist", () => {
+  assert.deepEqual(
+    core.artSearchQuery("24K MAGIC (OFFICIAL VIDEO)", "BRUNO MARS"),
+    {
+      track: "24K MAGIC",
+      artist: "BRUNO MARS",
+    },
+  );
+  assert.equal(core.artSearchQuery("SOME SONG", ""), null);
+  assert.equal(core.artSearchQuery("", "X"), null);
+});
+
+test("upscaleItunesArt", () => {
+  assert.equal(
+    core.upscaleItunesArt(
+      "https://is1-ssl.mzstatic.com/image/thumb/Music/a/b/c.jpg/100x100bb.jpg",
+    ),
+    "https://is1-ssl.mzstatic.com/image/thumb/Music/a/b/c.jpg/600x600bb.jpg",
+  );
+  assert.equal(core.upscaleItunesArt("http://x/100x100bb.jpg"), "");
+  assert.equal(core.upscaleItunesArt(null), "");
+});
+
+test("pickItunesArt only accepts the same song by the same artist", () => {
+  const q = { track: "24K MAGIC", artist: "BRUNO MARS" };
+  const art = (n) =>
+    `https://is1-ssl.mzstatic.com/image/thumb/${n}/100x100bb.jpg`;
+  const reply = {
+    results: [
+      {
+        kind: "song",
+        trackName: "24K Magic",
+        artistName: "Karaoke Hits Band",
+        collectionName: "Karaoke",
+        artworkUrl100: art("k"),
+      },
+      {
+        kind: "song",
+        trackName: "Finesse",
+        artistName: "Bruno Mars",
+        artworkUrl100: art("f"),
+      },
+      {
+        kind: "music-video",
+        trackName: "24K Magic",
+        artistName: "Bruno Mars",
+        artworkUrl100: art("v"),
+      },
+      {
+        kind: "song",
+        trackName: "24K Magic",
+        artistName: "Bruno Mars",
+        collectionName: "24K Magic",
+        artworkUrl100: art("ok"),
+      },
+    ],
+  };
+  assert.equal(
+    core.pickItunesArt(reply, q),
+    art("ok").replace("100x100", "600x600"),
+  );
+  assert.equal(core.pickItunesArt({ results: [reply.results[1]] }, q), "");
+  assert.equal(core.pickItunesArt(null, q), "");
+  assert.equal(core.pickItunesArt(reply, null), "");
+  // "feat." credits on the store side still match
+  assert.notEqual(
+    core.pickItunesArt(
+      {
+        results: [
+          {
+            kind: "song",
+            trackName: "Uptown Funk (feat. Bruno Mars)",
+            artistName: "Mark Ronson",
+            artworkUrl100: art("u"),
+          },
+        ],
+      },
+      { track: "UPTOWN FUNK", artist: "MARK RONSON" },
+    ),
+    "",
+  );
+});
+
+test("pickDeezerArt", () => {
+  const q = { track: "BOHEMIAN RHAPSODY", artist: "QUEEN" };
+  const reply = {
+    data: [
+      {
+        title: "Bohemian Rhapsody",
+        artist: { name: "The Karaoke Channel" },
+        album: { title: "Karaoke", cover_xl: "https://cdn/k.jpg" },
+      },
+      {
+        title: "Bohemian Rhapsody (Remastered 2011)",
+        title_short: "Bohemian Rhapsody",
+        artist: { name: "Queen" },
+        album: { title: "A Night at the Opera", cover_xl: "https://cdn/q.jpg" },
+      },
+    ],
+  };
+  assert.equal(core.pickDeezerArt(reply, q), "https://cdn/q.jpg");
+  assert.equal(core.pickDeezerArt({ error: { code: 4 } }, q), "");
+  assert.equal(
+    core.pickDeezerArt(
+      {
+        data: [
+          {
+            title: "Bohemian Rhapsody",
+            artist: { name: "Queen" },
+            album: { cover_xl: "http://insecure" },
+          },
+        ],
+      },
+      q,
+    ),
+    "",
+  );
+});
+
+test("art cache round-trips, retries old misses and caps size", () => {
+  const now = 10 * 24 * 3600 * 1000;
+  const m = core.parseArtCache(
+    JSON.stringify({
+      aaaaaaaaaaa: { u: "https://a/x.jpg", t: 1 },
+      bbbbbbbbbbb: { u: "", t: now - 1000 },
+      ccccccccccc: { u: "", t: 1 },
+      ddddddddddd: { u: "javascript:alert(1)", t: 1 },
+      "bad id": { u: "https://a/y.jpg", t: 1 },
+      eeeeeeeeeee: "x",
+    }),
+    now,
+  );
+  assert.deepEqual([...m.keys()], ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
+  assert.deepEqual(
+    [...core.parseArtCache(core.serializeArtCache(m), now).entries()],
+    [...m.entries()],
+  );
+  assert.equal(core.parseArtCache("{nope").size, 0);
+  const big = new Map();
+  for (let i = 0; i < 520; i++)
+    big.set(`id${String(i).padStart(9, "0")}`, {
+      u: "https://a/b.jpg",
+      t: now,
+    });
+  const kept = core.parseArtCache(core.serializeArtCache(big), now);
+  assert.equal(kept.size, 500);
+  assert.ok(kept.has("id000000519") && !kept.has("id000000000"));
+});
