@@ -491,6 +491,97 @@
     };
   }
 
+  /* ---------- Lyrics ---------- */
+  const TITLE_NOISE =
+    /official|video|audio|lyrics?|letra|visuali[sz]er|\bmv\b|\bm\/v\b|\bhd\b|\bhq\b|4k|remaster|explicit|clean|color coded|full song/i;
+
+  /* Turns a YouTube-style title/channel into what a lyrics database expects:
+     "MARK RONSON FT. BRUNO MARS" + "UPTOWN FUNK (OFFICIAL VIDEO)"
+       -> { artist: "MARK RONSON", track: "UPTOWN FUNK" } */
+  function cleanLyricsQuery(title, artist) {
+    let t = String(title || "");
+    let a = String(artist || "");
+    // Drop "(Official Video)", "[Lyrics]", "(HD)"... but keep "(Remix)" etc.
+    t = t.replace(/[([{【]([^)\]}】]*)[)\]}】]/g, (m, inner) =>
+      TITLE_NOISE.test(inner) || /^\s*(ft|feat)\b/i.test(inner) ? " " : m,
+    );
+    t = t.split(/\s[|｜]\s/)[0];
+    const feat = /\s+(?:ft\.?|feat\.?|featuring|with)\s+.*$/i;
+    t = t.replace(feat, "");
+    a = a.replace(feat, "");
+    a = a.replace(/vevo$/i, "").replace(/\s*-\s*topic$/i, "");
+    if (/^(youtube|loading.*)$/i.test(a.trim())) a = "";
+    const tidy = (s) =>
+      s
+        .replace(/\.mp3$/i, "")
+        .replace(/["“”]/g, "")
+        .replace(/\s+/g, " ")
+        .replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "")
+        .trim();
+    return { track: tidy(t), artist: tidy(a) };
+  }
+
+  /* LRC text -> [{ time (seconds), text }] sorted by time. Handles several
+     stamps on one line, [offset:±ms] and skips [ar:] / [ti:] tags. */
+  function parseLRC(lrc) {
+    const lines = [];
+    let offset = 0;
+    String(lrc || "")
+      .split(/\r?\n/)
+      .forEach((raw) => {
+        const off = raw.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/i);
+        if (off) {
+          offset = Number(off[1]) / 1000;
+          return;
+        }
+        const stamp = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g;
+        const times = [];
+        let m;
+        let last = 0;
+        while ((m = stamp.exec(raw)) !== null) {
+          times.push(Number(m[1]) * 60 + Number(m[2].replace(":", ".")));
+          last = stamp.lastIndex;
+        }
+        if (!times.length) return;
+        const text = raw.slice(last).trim();
+        times.forEach((time) => lines.push({ time, text }));
+      });
+    lines.sort((x, y) => x.time - y.time);
+    // A positive [offset] means the lyrics should appear earlier.
+    if (offset) lines.forEach((l) => (l.time = Math.max(0, l.time - offset)));
+    return lines;
+  }
+
+  /* Index of the line being sung at `time` (-1 before the first line). */
+  function lyricIndexAt(lines, time) {
+    if (!lines || !lines.length || !(time >= lines[0].time)) return -1;
+    let lo = 0;
+    let hi = lines.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lines[mid].time <= time) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  /* Best LRCLIB result: synced lyrics first, then closest length to the
+     video. `maxDiff` (seconds) drops versions too far from the video length;
+     use it when the search wasn't narrowed down by artist. */
+  function pickLyricsMatch(results, duration, maxDiff = Infinity) {
+    const list = (Array.isArray(results) ? results : []).filter(
+      (r) => r && (r.syncedLyrics || r.plainLyrics || r.instrumental),
+    );
+    if (!list.length) return null;
+    const d = Number(duration) || 0;
+    const diff = (r) => (d && r.duration ? Math.abs(r.duration - d) : 0);
+    const usable = list.filter((r) => diff(r) <= maxDiff);
+    if (!usable.length) return null;
+    // Synced beats plain unless the synced one is a much longer/shorter cut.
+    const score = (r) => (r.syncedLyrics ? 0 : 20) + Math.min(diff(r), 999);
+    return usable.reduce((best, r) => (score(r) < score(best) ? r : best));
+  }
+
   const api = {
     isVideoId,
     looksLikeBareVideoId,
@@ -513,6 +604,10 @@
     matchRanges,
     classifyMetaFailure,
     importProgressView,
+    cleanLyricsQuery,
+    parseLRC,
+    lyricIndexAt,
+    pickLyricsMatch,
   };
 
   if (typeof module === "object" && module.exports) {

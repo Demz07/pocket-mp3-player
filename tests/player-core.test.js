@@ -20,6 +20,10 @@ const {
   matchRanges,
   classifyMetaFailure,
   importProgressView,
+  cleanLyricsQuery,
+  parseLRC,
+  lyricIndexAt,
+  pickLyricsMatch,
 } = require("../player-core.js");
 
 const ID = "dQw4w9WgXcQ";
@@ -478,4 +482,89 @@ test("import progress: after removing the bad songs it reports the rest", () => 
     v.chips.map((c) => c.text),
     ["5 OK", "2 REMOVED"],
   );
+});
+
+test("cleanLyricsQuery strips YouTube noise but keeps real title parts", () => {
+  assert.deepEqual(
+    cleanLyricsQuery(
+      "UPTOWN FUNK (OFFICIAL VIDEO)",
+      "MARK RONSON FT. BRUNO MARS",
+    ),
+    { track: "UPTOWN FUNK", artist: "MARK RONSON" },
+  );
+  assert.deepEqual(
+    cleanLyricsQuery(
+      "Despacito ft. Daddy Yankee [Official Music Video] | 4K",
+      "LuisFonsiVEVO",
+    ),
+    { track: "Despacito", artist: "LuisFonsi" },
+  );
+  assert.deepEqual(
+    cleanLyricsQuery("Blinding Lights (Remix)", "The Weeknd - Topic"),
+    {
+      track: "Blinding Lights (Remix)",
+      artist: "The Weeknd",
+    },
+  );
+  assert.deepEqual(cleanLyricsQuery("Song (Lyrics)", "YOUTUBE"), {
+    track: "Song",
+    artist: "",
+  });
+  assert.deepEqual(
+    cleanLyricsQuery("THE SOUND OF SILENCE", "SIMON & GARFUNKEL"),
+    {
+      track: "THE SOUND OF SILENCE",
+      artist: "SIMON & GARFUNKEL",
+    },
+  );
+});
+
+test("parseLRC reads timestamps, repeats, gaps and offset", () => {
+  assert.deepEqual(
+    parseLRC(
+      "[ti:Song]\n[ar:Artist]\n[00:01.50]Hi\n[00:10.00][01:00.5] chorus\n[00:05.00]",
+    ),
+    [
+      { time: 1.5, text: "Hi" },
+      { time: 5, text: "" },
+      { time: 10, text: "chorus" },
+      { time: 60.5, text: "chorus" },
+    ],
+  );
+  assert.deepEqual(parseLRC("[offset:+500]\n[00:02.00]a"), [
+    { time: 1.5, text: "a" },
+  ]);
+  assert.deepEqual(parseLRC("no timestamps here"), []);
+  assert.deepEqual(parseLRC(null), []);
+});
+
+test("lyricIndexAt finds the line being sung", () => {
+  const lines = [{ time: 1 }, { time: 5 }, { time: 9 }];
+  assert.equal(lyricIndexAt(lines, 0.5), -1);
+  assert.equal(lyricIndexAt(lines, 1), 0);
+  assert.equal(lyricIndexAt(lines, 6), 1);
+  assert.equal(lyricIndexAt(lines, 100), 2);
+  assert.equal(lyricIndexAt([], 3), -1);
+});
+
+test("pickLyricsMatch prefers synced lyrics with the closest length", () => {
+  const plain = { id: 1, duration: 226, plainLyrics: "x" };
+  const syncedFar = { id: 2, duration: 400, syncedLyrics: "[00:01.00]x" };
+  const syncedNear = { id: 3, duration: 229, syncedLyrics: "[00:01.00]x" };
+  const empty = { id: 4, duration: 226 };
+  assert.equal(
+    pickLyricsMatch([plain, syncedFar, syncedNear, empty], 226).id,
+    3,
+  );
+  // A much longer cut loses to plain lyrics of the right length...
+  assert.equal(pickLyricsMatch([plain, syncedFar], 226).id, 1);
+  // ...but is still used when it's the only match for artist + title.
+  assert.equal(pickLyricsMatch([syncedFar], 226).id, 2);
+  // Length unknown: first synced one wins.
+  assert.equal(pickLyricsMatch([plain, syncedFar, syncedNear], 0).id, 2);
+  // Title-only searches cap the length difference.
+  assert.equal(pickLyricsMatch([syncedFar], 226, 15), null);
+  assert.equal(pickLyricsMatch([syncedNear], 226, 15).id, 3);
+  assert.equal(pickLyricsMatch([], 100), null);
+  assert.equal(pickLyricsMatch(null, 100), null);
 });
