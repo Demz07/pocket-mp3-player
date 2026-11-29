@@ -1827,6 +1827,140 @@
         font-weight: 700;
         color: var(--case-ink);
       }
+      /* My skins (saved custom colour sets) */
+      .my-skins {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        background: rgba(0, 0, 0, 0.14);
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid var(--case-border);
+      }
+      .my-skins-head {
+        font-family: "Silkscreen", monospace;
+        font-size: 8px;
+        font-weight: 700;
+        color: var(--case-ink);
+        display: flex;
+        justify-content: space-between;
+      }
+      .my-skins-save {
+        display: flex;
+        gap: 5px;
+      }
+      .my-skins-save input {
+        flex: 1;
+        min-width: 0;
+        background: var(--lcd-bg);
+        color: var(--lcd-ink);
+        border: 2px solid var(--case-border);
+        border-radius: 5px;
+        padding: 4px 6px;
+        font-family: "Silkscreen", monospace;
+        font-size: 9px;
+        text-transform: uppercase;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+        outline: none;
+      }
+      .my-skins-save input::placeholder {
+        color: var(--lcd-ink);
+        opacity: 0.55;
+      }
+      .my-skins-save input:focus-visible {
+        border-color: var(--lcd-ink);
+      }
+      .skin-save-btn {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--lcd-bg);
+        color: var(--lcd-ink);
+        border: 2px solid var(--case-border);
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-family: "Silkscreen", monospace;
+        font-size: 8px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 2px 0 var(--case-border);
+      }
+      .skin-save-btn:active {
+        transform: translateY(1px);
+        box-shadow: 0 1px 0 var(--case-border);
+      }
+      .my-skins-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .my-skins-empty {
+        grid-column: 1 / -1;
+        font-family: "Silkscreen", monospace;
+        font-size: 8px;
+        color: var(--case-ink);
+        opacity: 0.75;
+        text-align: center;
+        padding: 3px 0;
+      }
+      .my-skin {
+        position: relative;
+        display: flex;
+        border: 2px solid var(--case-border);
+        border-radius: 6px;
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        animation: uiFadeUp 0.2s ease-out;
+      }
+      .my-skin.active {
+        outline: 2px solid var(--lcd-ink);
+        outline-offset: 1px;
+      }
+      .my-skin-apply {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 3px 5px 5px;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font-family: "Silkscreen", monospace;
+        font-size: 8px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: left;
+      }
+      .my-skin-apply .sw {
+        flex: 0 0 auto;
+        width: 9px;
+        height: 9px;
+        border: 2px solid;
+        border-radius: 2px;
+      }
+      .my-skin-apply .nm {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .my-skin-del {
+        flex: 0 0 auto;
+        border: none;
+        border-left: 1px solid rgba(0, 0, 0, 0.25);
+        background: rgba(0, 0, 0, 0.12);
+        color: inherit;
+        font-family: "Silkscreen", monospace;
+        font-size: 8px;
+        font-weight: 700;
+        padding: 0 5px;
+        cursor: pointer;
+      }
+      .my-skin-del.confirm {
+        background: #b93838;
+        color: #fff;
+      }
       .hw-chk-box {
         width: 10px;
         height: 10px;
@@ -3247,6 +3381,39 @@
               <span>COLOR ART MODE</span>
               <span class="hw-chk-box"></span>
             </button>
+          </div>
+
+          <div class="my-skins">
+            <div class="my-skins-head">
+              <span>MY SKINS</span>
+              <span><span id="my-skins-count">0</span>/6</span>
+            </div>
+            <div class="my-skins-save">
+              <input
+                type="text"
+                id="skin-name-input"
+                maxlength="14"
+                placeholder="NAME YOUR SKIN..."
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Name for your custom skin"
+                onkeydown="if (event.key === 'Enter') saveCustomSkin();"
+              />
+              <button
+                class="skin-save-btn"
+                id="btn-save-skin"
+                onclick="saveCustomSkin()"
+                title="Save the current colors as your own skin"
+              >
+                <svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M1 1h8l2 2v8H1V1zm2 1v3h5V2H3zm4 1h1v1H7V3zM3 7v3h6V7H3z"
+                  />
+                </svg>
+                SAVE SKIN
+              </button>
+            </div>
+            <div class="my-skins-grid" id="my-skins-grid"></div>
           </div>
         </div>
 
@@ -5272,6 +5439,7 @@
         if (cssVar === "--lcd-bg") {
           setThemeVar("--lcd-bg-dark", shadeHex(val, -14));
         }
+        scheduleSaveSkin();
         renderHardwareUIFrame();
       }
 
@@ -5279,6 +5447,7 @@
         setThemeVar("--btn-top", val);
         setThemeVar("--btn-bottom", shadeHex(val, -22));
         setThemeVar("--btn-ink", hexLuma(val) < 0.5 ? "#f2f5f8" : "#1c2026");
+        scheduleSaveSkin();
         renderHardwareUIFrame();
       }
 
@@ -5323,7 +5492,11 @@
         };
         const p = presets[name];
         if (!p) return;
+        applySkinColors(p);
+        lcdFlash(`SKIN: ${name.toUpperCase()}`);
+      }
 
+      function applySkinColors(p) {
         const colCase = $id("col-case");
         const colLcd = $id("col-lcd");
         const colInk = $id("col-ink");
@@ -5337,28 +5510,240 @@
         updateCustomColor("--lcd-bg", p.lcd);
         updateCustomColor("--lcd-ink", p.ink);
         updateButtonColor(p.btn);
-        lcdFlash(`SKIN: ${name.toUpperCase()}`);
       }
 
-      function toggleRetroFilter() {
-        retroContrast = !retroContrast;
+      function setRetroContrast(on, quiet) {
+        retroContrast = !!on;
         const lcd = $id("lcd-screen");
         const chk = $id("chk-retro");
         if (lcd) lcd.classList.toggle("retro-contrast", retroContrast);
         const bezel = $id("lcd-bezel");
         if (bezel) bezel.classList.toggle("retro-contrast", retroContrast);
         if (chk) chk.classList.toggle("checked", retroContrast);
-        lcdFlash(retroContrast ? "HI-CONTRAST ON" : "HI-CONTRAST OFF");
+        if (!quiet) {
+          lcdFlash(retroContrast ? "HI-CONTRAST ON" : "HI-CONTRAST OFF");
+        }
+        scheduleSaveSkin();
       }
 
-      function toggleArtMode() {
-        showColorArt = !showColorArt;
+      function toggleRetroFilter() {
+        setRetroContrast(!retroContrast);
+      }
+
+      function setColorArt(on, quiet) {
+        showColorArt = !!on;
         const box = $id("album-art-box");
         const chk = $id("chk-video");
         if (box) box.classList.toggle("color-art", showColorArt);
         if (chk) chk.classList.toggle("checked", showColorArt);
-        lcdFlash(showColorArt ? "COLOR ART ON" : "1-BIT PIXEL ART");
+        if (!quiet) lcdFlash(showColorArt ? "COLOR ART ON" : "1-BIT PIXEL ART");
+        scheduleSaveSkin();
         renderHardwareUIFrame();
+      }
+
+      function toggleArtMode() {
+        setColorArt(!showColorArt);
+      }
+
+      /* =========================================================
+           MY SKINS: remember the current look + saved custom skins
+        ========================================================= */
+      const SKIN_STORAGE_KEY = "y2k-mp3:skin"; // look in use right now
+      const CUSTOM_SKINS_KEY = "y2k-mp3:skins"; // saved named skins
+      let customSkins = [];
+      try {
+        customSkins = parseCustomSkins(
+          window.localStorage.getItem(CUSTOM_SKINS_KEY),
+        );
+      } catch (e) {}
+      let skinSaveTimer = null;
+      let skinsReady = false; // no saving until the saved look is restored
+      let pendingSkinDelete = -1;
+      let pendingSkinDeleteTimer = null;
+
+      function currentSkinValues() {
+        return {
+          case: currentThemeVars["--case-bg"],
+          lcd: currentThemeVars["--lcd-bg"],
+          ink: currentThemeVars["--lcd-ink"],
+          btn: currentThemeVars["--btn-top"],
+          contrast: retroContrast,
+          art: showColorArt,
+        };
+      }
+
+      function sameSkin(a, b) {
+        return (
+          !!a &&
+          !!b &&
+          ["case", "lcd", "ink", "btn", "contrast", "art"].every(
+            (k) => String(a[k]).toLowerCase() === String(b[k]).toLowerCase(),
+          )
+        );
+      }
+
+      function saveSkinNow() {
+        clearTimeout(skinSaveTimer);
+        skinSaveTimer = null;
+        if (!skinsReady) return;
+        try {
+          const skin = sanitizeSkin(currentSkinValues());
+          if (skin) {
+            window.localStorage.setItem(SKIN_STORAGE_KEY, JSON.stringify(skin));
+          }
+        } catch (e) {}
+      }
+
+      function scheduleSaveSkin() {
+        if (!skinsReady) return;
+        clearTimeout(skinSaveTimer);
+        skinSaveTimer = setTimeout(() => {
+          saveSkinNow();
+          renderCustomSkins();
+        }, 300);
+      }
+
+      function persistCustomSkins() {
+        try {
+          window.localStorage.setItem(
+            CUSTOM_SKINS_KEY,
+            JSON.stringify(customSkins),
+          );
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function applySkinValues(skin, quiet) {
+        applySkinColors(skin);
+        setRetroContrast(skin.contrast !== false, true);
+        setColorArt(skin.art === true, true);
+        if (!quiet && skin.name) lcdFlash(`SKIN: ${skin.name}`);
+      }
+
+      function restoreSavedSkin() {
+        let saved = null;
+        try {
+          saved = sanitizeSkin(
+            JSON.parse(window.localStorage.getItem(SKIN_STORAGE_KEY) || "null"),
+          );
+        } catch (e) {}
+        if (saved) applySkinValues(saved, true);
+        skinsReady = true;
+        renderCustomSkins();
+      }
+
+      function saveCustomSkin() {
+        const input = $id("skin-name-input");
+        const result = upsertCustomSkin(
+          customSkins,
+          currentSkinValues(),
+          input ? input.value : "",
+        );
+        if (result.status === "full") {
+          lcdFlash(`${MAX_CUSTOM_SKINS} SKINS MAX - DELETE ONE`);
+          return;
+        }
+        if (result.status === "invalid") {
+          lcdFlash("CAN'T SAVE THIS SKIN");
+          return;
+        }
+        customSkins = result.list;
+        const stored = persistCustomSkins();
+        if (input) {
+          input.value = "";
+          input.blur();
+        }
+        saveSkinNow();
+        renderCustomSkins();
+        if (!stored) lcdFlash("STORAGE FULL - NOT SAVED");
+        else {
+          lcdFlash(
+            result.status === "updated"
+              ? `UPDATED: ${result.name}`
+              : `SAVED: ${result.name}`,
+          );
+        }
+      }
+
+      function applyCustomSkin(index) {
+        const skin = customSkins[index];
+        if (!skin) return;
+        applySkinValues(skin);
+        saveSkinNow();
+        renderCustomSkins();
+      }
+
+      function deleteCustomSkin(index) {
+        const skin = customSkins[index];
+        if (!skin) return;
+        // Two taps: the first arms the X, the second (within 3s) deletes.
+        if (pendingSkinDelete !== index) {
+          pendingSkinDelete = index;
+          clearTimeout(pendingSkinDeleteTimer);
+          pendingSkinDeleteTimer = setTimeout(() => {
+            pendingSkinDelete = -1;
+            renderCustomSkins();
+          }, 3000);
+          renderCustomSkins();
+          lcdFlash("TAP AGAIN TO DELETE");
+          return;
+        }
+        clearTimeout(pendingSkinDeleteTimer);
+        pendingSkinDelete = -1;
+        customSkins = customSkins.filter((_, i) => i !== index);
+        persistCustomSkins();
+        renderCustomSkins();
+        lcdFlash(`DELETED: ${skin.name}`);
+      }
+
+      function renderCustomSkins() {
+        const countEl = $id("my-skins-count");
+        if (countEl) countEl.textContent = customSkins.length;
+        const grid = $id("my-skins-grid");
+        if (!grid) return;
+        const doc = grid.ownerDocument;
+        const now = currentSkinValues();
+        grid.textContent = "";
+        if (!customSkins.length) {
+          const empty = doc.createElement("div");
+          empty.className = "my-skins-empty";
+          empty.textContent = "SET YOUR COLORS ABOVE, THEN SAVE THEM HERE";
+          grid.appendChild(empty);
+          return;
+        }
+        customSkins.forEach((skin, i) => {
+          const item = doc.createElement("div");
+          item.className = "my-skin";
+          if (sameSkin(skin, now)) item.classList.add("active");
+          item.style.background = skin.case;
+          item.style.color = hexLuma(skin.case) < 0.45 ? "#f2f5f8" : "#1c2026";
+
+          const apply = doc.createElement("button");
+          apply.className = "my-skin-apply";
+          apply.title = `Use skin ${skin.name}`;
+          const sw = doc.createElement("span");
+          sw.className = "sw";
+          sw.style.background = skin.lcd;
+          sw.style.borderColor = skin.ink;
+          const nm = doc.createElement("span");
+          nm.className = "nm";
+          nm.textContent = skin.name;
+          apply.append(sw, nm);
+          apply.addEventListener("click", () => applyCustomSkin(i));
+
+          const del = doc.createElement("button");
+          const armed = pendingSkinDelete === i;
+          del.className = armed ? "my-skin-del confirm" : "my-skin-del";
+          del.textContent = armed ? "DEL?" : "X";
+          del.title = armed ? "Tap again to delete" : `Delete ${skin.name}`;
+          del.setAttribute("aria-label", del.title);
+          del.addEventListener("click", () => deleteCustomSkin(i));
+
+          item.append(apply, del);
+          grid.appendChild(item);
+        });
       }
 
       /* =========================================================
@@ -6534,6 +6919,7 @@
           updateButtonColor,
           toggleRetroFilter,
           toggleArtMode,
+          saveCustomSkin,
           popOutPlayer,
           dockPlayerBack,
           playTrack,
@@ -7847,6 +8233,7 @@
       initQueueToolbar();
       initImportProgress();
       initLyrics();
+      restoreSavedSkin();
       renderPlaylistUI();
       updateLCDDisplay();
       if (playlist[currentIndex]) loadCanvasArt(playlist[currentIndex].id);
@@ -7859,6 +8246,7 @@
       renderHardwareUIFrame();
       // Flush a pending save if the page is closed right after a change.
       window.addEventListener("pagehide", saveQueueNow);
+      window.addEventListener("pagehide", saveSkinNow);
 
       // Redraw the canvas LCD once the pixel font is ready and whenever the
       // on-screen LCD changes size, so the overlay stays crisp and unstretched.
