@@ -24,6 +24,8 @@ const {
   parseLRC,
   lyricIndexAt,
   pickLyricsMatch,
+  normalizeLyricsOptions,
+  lyricLineProgress,
 } = require("../player-core.js");
 
 const ID = "dQw4w9WgXcQ";
@@ -567,4 +569,44 @@ test("pickLyricsMatch prefers synced lyrics with the closest length", () => {
   assert.equal(pickLyricsMatch([syncedNear], 226, 15).id, 3);
   assert.equal(pickLyricsMatch([], 100), null);
   assert.equal(pickLyricsMatch(null, 100), null);
+});
+
+test("normalizeLyricsOptions fills defaults and rejects bad values", () => {
+  const defaults = {
+    view: "scroll",
+    size: "m",
+    align: "left",
+    art: "square",
+    lcd: "on",
+  };
+  assert.deepEqual(normalizeLyricsOptions(null), defaults);
+  assert.deepEqual(normalizeLyricsOptions("{broken"), defaults);
+  assert.deepEqual(
+    normalizeLyricsOptions(
+      JSON.stringify({ view: "karaoke", size: "xxl", art: "vinyl", extra: 1 }),
+    ),
+    { view: "karaoke", size: "m", align: "left", art: "vinyl", lcd: "on" },
+  );
+  assert.deepEqual(
+    normalizeLyricsOptions({
+      view: "focus",
+      size: "l",
+      align: "center",
+      art: "hide",
+      lcd: "off",
+    }),
+    { view: "focus", size: "l", align: "center", art: "hide", lcd: "off" },
+  );
+});
+
+test("lyricLineProgress measures how far through the current line we are", () => {
+  const lines = [{ time: 10 }, { time: 14 }, { time: 20 }];
+  assert.equal(lyricLineProgress(lines, 0, 10, 60), 0);
+  assert.equal(lyricLineProgress(lines, 0, 12, 60), 0.5);
+  assert.equal(lyricLineProgress(lines, 1, 20, 60), 1);
+  // Last line: ~4s long, or until the song ends.
+  assert.equal(lyricLineProgress(lines, 2, 22, 60), 0.5);
+  assert.equal(lyricLineProgress(lines, 2, 21, 22), 0.5);
+  assert.equal(lyricLineProgress(lines, -1, 5, 60), 0);
+  assert.equal(lyricLineProgress([], 0, 5, 60), 0);
 });

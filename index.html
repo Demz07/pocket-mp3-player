@@ -1775,8 +1775,26 @@
       .lyrics-tag:empty {
         display: none;
       }
-      .lyrics-sync {
+      .lyrics-tools {
         margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+      }
+      .lyrics-head-song {
+        display: none;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0.8;
+      }
+      .lyrics-screen.art-hide .lyrics-head-song {
+        display: block;
+        flex: 1;
+      }
+      .lyrics-sync {
         display: flex;
         align-items: center;
         gap: 3px;
@@ -1785,6 +1803,8 @@
         display: none;
       }
       .lyrics-sync button,
+      .lyrics-opts-btn,
+      .lo-head button,
       .lyrics-retry {
         font-family: "Silkscreen", monospace;
         font-size: 7px;
@@ -1798,6 +1818,9 @@
         cursor: pointer;
       }
       .lyrics-sync button:hover,
+      .lyrics-opts-btn:hover,
+      .lyrics-opts-btn[aria-expanded="true"],
+      .lo-head button:hover,
       .lyrics-retry:hover {
         background: var(--lcd-ink);
         color: var(--lcd-bg);
@@ -1830,8 +1853,25 @@
       .lyrics-lines::-webkit-scrollbar {
         display: none;
       }
+      /* Text sizes (SIZE option) */
+      .lyrics-screen {
+        --lyr-fs: 9px;
+        --lyr-focus-fs: 13px;
+      }
+      .lyrics-screen.size-s {
+        --lyr-fs: 8px;
+        --lyr-focus-fs: 11px;
+      }
+      .lyrics-screen.size-l {
+        --lyr-fs: 11px;
+        --lyr-focus-fs: 16px;
+      }
+      .lyrics-screen.align-center .lyric-line,
+      .lyrics-screen.align-center .lyrics-focus {
+        text-align: center;
+      }
       .lyric-line {
-        font-size: 9px;
+        font-size: var(--lyr-fs);
         line-height: 1.35;
         padding: 2px 4px;
         margin: 1px 0;
@@ -1866,6 +1906,175 @@
       .lyrics-lines.plain .lyric-line {
         opacity: 0.9;
       }
+      /* FOCUS / KARAOKE views: previous, current (big) and next line */
+      .lyrics-focus {
+        display: none;
+        flex: 1;
+        min-height: 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 2px;
+        overflow: hidden;
+      }
+      .lyrics-screen.view-focus .lyrics-lines.synced,
+      .lyrics-screen.view-karaoke .lyrics-lines.synced {
+        display: none;
+      }
+      .lyrics-screen.view-focus .lyrics-focus.on,
+      .lyrics-screen.view-karaoke .lyrics-focus.on {
+        display: flex;
+      }
+      .lf-line {
+        font-size: var(--lyr-fs);
+        line-height: 1.35;
+        opacity: 0.5;
+        cursor: pointer;
+        word-break: break-word;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        min-height: 1.35em;
+      }
+      .lf-line:empty {
+        cursor: default;
+      }
+      .lf-cur {
+        font-size: var(--lyr-focus-fs);
+        font-weight: 700;
+        line-height: 1.3;
+        opacity: 1;
+        -webkit-line-clamp: 3;
+      }
+      .lf-cur.bump {
+        animation: lfIn 0.28s ease-out;
+      }
+      @keyframes lfIn {
+        from {
+          transform: translateY(7px);
+          opacity: 0.35;
+        }
+      }
+      /* KARAOKE: the current line fills in (in reading order) as it's sung */
+      .lyrics-screen.view-karaoke .lf-cur .k-todo {
+        opacity: 0.3;
+      }
+
+      /* ART option */
+      .lyrics-screen.art-hide {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .lyrics-screen.art-hide .lyrics-art {
+        display: none;
+      }
+      .lyrics-screen.art-vinyl .lyrics-thumb {
+        border-radius: 50%;
+        background: repeating-radial-gradient(
+          circle at center,
+          #111311 0 1.4px,
+          #1e211e 1.4px 2.8px
+        );
+        box-shadow:
+          0 3px 0 rgba(0, 0, 0, 0.22),
+          inset 0 0 0 3px #0b0c0b;
+        animation: vinylSpin 1.8s linear infinite;
+        animation-play-state: paused;
+      }
+      .lyrics-screen.art-vinyl .lyrics-thumb.spinning {
+        animation-play-state: running;
+      }
+      .lyrics-screen.art-vinyl .lyrics-thumb img {
+        position: absolute;
+        inset: 21%;
+        width: 58%;
+        height: 58%;
+        border-radius: 50%;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+      }
+      .lyrics-screen.art-vinyl .lyrics-thumb::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        margin: -4px 0 0 -4px;
+        border-radius: 50%;
+        background: var(--lcd-bg);
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+      }
+      .lyrics-screen.art-vinyl .lyrics-song,
+      .lyrics-screen.art-vinyl .lyrics-artist {
+        text-align: center;
+      }
+
+      /* Display options panel */
+      .lyrics-opts {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 8px 10px;
+        background: var(--lcd-bg);
+      }
+      .lyrics-opts[hidden] {
+        display: none;
+      }
+      .lo-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 8px;
+        font-weight: 700;
+        padding-bottom: 4px;
+        border-bottom: 1px dashed var(--lcd-ink);
+      }
+      .lo-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .lo-row {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+        font-size: 7px;
+      }
+      .lo-seg {
+        display: flex;
+        border: 1px solid var(--lcd-ink);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .lo-seg button {
+        flex: 1;
+        min-width: 0;
+        font-family: "Silkscreen", monospace;
+        font-size: 7px;
+        font-weight: 700;
+        background: transparent;
+        color: var(--lcd-ink);
+        border: none;
+        border-left: 1px solid var(--lcd-ink);
+        padding: 3px 2px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .lo-seg button:first-child {
+        border-left: none;
+      }
+      .lo-seg button:hover {
+        background: rgba(0, 0, 0, 0.1);
+      }
+      .lo-seg button[aria-pressed="true"] {
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+      }
+
       .lyrics-msg {
         position: absolute;
         inset: 0;
@@ -1958,6 +2167,8 @@
         .pl-item.checking .pl-item-num,
         .pl-item.checking .pl-thumb-badge,
         .lyrics-msg.loading span:first-child,
+        .lyrics-thumb,
+        .lf-cur.bump,
         .pl-item.playing .pl-item-num.now i {
           animation: none !important;
         }
@@ -2155,7 +2366,7 @@
           <div class="lyrics-screen" id="lyrics-screen">
             <div class="lyrics-bg" id="lyrics-bg"></div>
             <div class="lyrics-art">
-              <div class="lyrics-thumb">
+              <div class="lyrics-thumb" id="lyrics-thumb-box">
                 <img id="lyrics-thumb" alt="" draggable="false" />
               </div>
               <div class="lyrics-song" id="lyrics-song"></div>
@@ -2164,27 +2375,59 @@
             <div class="lyrics-body">
               <div class="lyrics-head">
                 <span class="lyrics-tag" id="lyrics-tag"></span>
-                <span class="lyrics-sync" id="lyrics-sync" hidden>
+                <span class="lyrics-head-song" id="lyrics-head-song"></span>
+                <span class="lyrics-tools">
+                  <span class="lyrics-sync" id="lyrics-sync" hidden>
+                    <button
+                      type="button"
+                      id="lyrics-earlier"
+                      title="Lyrics late? Show them earlier"
+                      aria-label="Show lyrics earlier"
+                    >
+                      -
+                    </button>
+                    <span class="lyrics-offset" id="lyrics-offset">0.0S</span>
+                    <button
+                      type="button"
+                      id="lyrics-later"
+                      title="Lyrics early (video has an intro)? Show them later"
+                      aria-label="Show lyrics later"
+                    >
+                      +
+                    </button>
+                  </span>
                   <button
                     type="button"
-                    id="lyrics-earlier"
-                    title="Lyrics late? Show them earlier"
-                    aria-label="Show lyrics earlier"
+                    class="lyrics-opts-btn"
+                    id="lyrics-opts-btn"
+                    title="Lyrics display options"
+                    aria-label="Lyrics display options"
+                    aria-expanded="false"
+                    aria-controls="lyrics-opts"
                   >
-                    -
-                  </button>
-                  <span class="lyrics-offset" id="lyrics-offset">0.0S</span>
-                  <button
-                    type="button"
-                    id="lyrics-later"
-                    title="Lyrics early (video has an intro)? Show them later"
-                    aria-label="Show lyrics later"
-                  >
-                    +
+                    AA
                   </button>
                 </span>
               </div>
               <div class="lyrics-lines" id="lyrics-lines" aria-live="off"></div>
+              <div class="lyrics-focus" id="lyrics-focus">
+                <div class="lf-line lf-prev" id="lf-prev"></div>
+                <div class="lf-line lf-cur" id="lf-cur"></div>
+                <div class="lf-line lf-next" id="lf-next"></div>
+              </div>
+            </div>
+            <div
+              class="lyrics-opts"
+              id="lyrics-opts"
+              role="dialog"
+              aria-label="Lyrics display options"
+              hidden
+            >
+              <div class="lo-head">
+                <span>LYRICS DISPLAY</span>
+                <button type="button" id="lyrics-opts-done">DONE</button>
+              </div>
+              <div class="lo-rows" id="lyrics-opts-rows"></div>
             </div>
           </div>
         </div>
@@ -3001,6 +3244,7 @@
           }
           if (badge) badge.textContent = "PLAY";
           if (disc) disc.classList.add("playing");
+          setLyricsArtSpinning(true);
 
           ensureSyncVideoStream();
           const duration = ytPlayer.getDuration();
@@ -3033,6 +3277,7 @@
           if (led) led.classList.remove("active");
           if (badge) badge.textContent = "PAUS";
           if (disc) disc.classList.remove("playing");
+          setLyricsArtSpinning(false);
           renderPlaylistUI();
           updateMediaSessionState();
           stopLoops();
@@ -3161,6 +3406,7 @@
         if (led) led.classList.remove("active", "busy");
         if (badge) badge.textContent = "STOP";
         if (disc) disc.classList.remove("playing");
+        setLyricsArtSpinning(false);
         resetProgressUI();
         updateEqualizer();
         updateMediaSessionState();
@@ -3331,7 +3577,10 @@
         progressTimer = setInterval(updateProgressUI, 250);
         eqTimer = setInterval(() => updateEqualizer(false), 125);
         // ~25 fps canvas redraw so the vinyl spins smoothly.
-        frameTimer = setInterval(renderHardwareUIFrame, 40);
+        frameTimer = setInterval(() => {
+          renderHardwareUIFrame();
+          updateKaraokeFill();
+        }, 40);
       }
 
       function stopLoops() {
@@ -4439,6 +4688,114 @@
         lyricsMode = window.localStorage.getItem(LYRICS_STORAGE_KEY) === "1";
       } catch (e) {}
 
+      /* Display options (AA button). Labels in on-screen order. */
+      const LYRICS_OPTS_KEY = "y2k-mp3:lyrics-opts";
+      const LYRICS_OPTION_LABELS = {
+        view: [
+          "VIEW",
+          { scroll: "SCROLL", focus: "FOCUS", karaoke: "KARAOKE" },
+        ],
+        size: ["SIZE", { s: "S", m: "M", l: "L" }],
+        align: ["ALIGN", { left: "LEFT", center: "CENTER" }],
+        art: ["ART", { square: "SQUARE", vinyl: "VINYL", hide: "HIDE" }],
+        lcd: ["LCD LINE", { on: "ON", off: "OFF" }],
+      };
+      let lyricsOpts = normalizeLyricsOptions(null);
+      try {
+        lyricsOpts = normalizeLyricsOptions(
+          window.localStorage.getItem(LYRICS_OPTS_KEY),
+        );
+      } catch (e) {}
+
+      function setLyricsOption(key, value) {
+        lyricsOpts = normalizeLyricsOptions(
+          Object.assign({}, lyricsOpts, { [key]: value }),
+        );
+        try {
+          window.localStorage.setItem(
+            LYRICS_OPTS_KEY,
+            JSON.stringify(lyricsOpts),
+          );
+        } catch (e) {}
+        applyLyricsOptions();
+      }
+
+      function applyLyricsOptions() {
+        const screen = $id("lyrics-screen");
+        if (screen) {
+          screen.className = [
+            "lyrics-screen",
+            `view-${lyricsOpts.view}`,
+            `size-${lyricsOpts.size}`,
+            `align-${lyricsOpts.align}`,
+            `art-${lyricsOpts.art}`,
+          ].join(" ");
+        }
+        getActiveDoc()
+          .querySelectorAll("#lyrics-opts-rows button")
+          .forEach((btn) => {
+            btn.setAttribute(
+              "aria-pressed",
+              lyricsOpts[btn.dataset.key] === btn.dataset.val
+                ? "true"
+                : "false",
+            );
+          });
+        // Re-apply highlight / scroll / focus lines for the new layout.
+        lyricsActiveIdx = -2;
+        lyricsUserScrollUntil = 0;
+        updateLyricsHighlight();
+        renderHardwareUIFrame();
+      }
+
+      function buildLyricsOptionsUI() {
+        const rows = $id("lyrics-opts-rows");
+        if (!rows) return;
+        rows.textContent = "";
+        Object.keys(LYRICS_OPTION_LABELS).forEach((key) => {
+          const [label, values] = LYRICS_OPTION_LABELS[key];
+          const row = document.createElement("div");
+          row.className = "lo-row";
+          const name = document.createElement("span");
+          name.textContent = label;
+          const seg = document.createElement("div");
+          seg.className = "lo-seg";
+          seg.setAttribute("role", "group");
+          seg.setAttribute("aria-label", label);
+          Object.keys(values).forEach((val) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.dataset.key = key;
+            btn.dataset.val = val;
+            btn.textContent = values[val];
+            btn.onclick = () => setLyricsOption(key, val);
+            seg.appendChild(btn);
+          });
+          row.append(name, seg);
+          rows.appendChild(row);
+        });
+      }
+
+      function toggleLyricsOptions(force) {
+        const panel = $id("lyrics-opts");
+        const btn = $id("lyrics-opts-btn");
+        if (!panel) return;
+        const open = typeof force === "boolean" ? force : panel.hidden;
+        panel.hidden = !open;
+        if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+          const first = panel.querySelector('button[aria-pressed="true"]');
+          if (first) first.focus({ preventScroll: true });
+        } else if (btn) {
+          btn.focus({ preventScroll: true });
+        }
+      }
+
+      function setLyricsArtSpinning(on) {
+        const box = $id("lyrics-thumb-box");
+        if (box) box.classList.toggle("spinning", !!on);
+      }
+
       function toggleLyricsMode() {
         setLyricsMode(!lyricsMode);
         lcdFlash(lyricsMode ? "LYRICS ON" : "LYRICS OFF");
@@ -4497,6 +4854,12 @@
         const bg = $id("lyrics-bg");
         if (songEl) songEl.textContent = track ? track.title : "NO SONG";
         if (artistEl) artistEl.textContent = track ? track.artist : "";
+        const headSong = $id("lyrics-head-song");
+        if (headSong) {
+          headSong.textContent = track
+            ? `${track.artist} - ${track.title}`
+            : "";
+        }
         if (!img) return;
         const id = track ? track.id : "";
         if (img.dataset.vid === id) return;
@@ -4683,6 +5046,8 @@
           tag.title = ok && st.source ? `Lyrics: ${st.source}` : "";
         }
         if (sync) sync.hidden = !(ok && st.synced);
+        const focus = $id("lyrics-focus");
+        if (focus) focus.classList.toggle("on", ok && !!st.synced);
         updateLyricsOffsetLabel();
 
         const track = playlist[currentIndex];
@@ -4726,20 +5091,79 @@
           const el = document.createElement("div");
           el.className = "lyric-line" + (line.text ? "" : " gap");
           el.textContent = line.text || (st.synced ? "* * *" : "\u00a0");
-          if (st.synced) {
-            el.onclick = () => {
-              if (!ytReady || !ytPlayer.seekTo) return;
-              const t = Math.max(0, line.time + lyricsOffsetFor(st.trackId));
-              ytPlayer.seekTo(t, true);
-              lyricsUserScrollUntil = 0;
-              updateProgressUI();
-              updateLyricsHighlight();
-            };
-          }
+          if (st.synced) el.onclick = () => seekToLyricLine(i);
           frag.appendChild(el);
         });
         container.appendChild(frag);
         updateLyricsHighlight();
+      }
+
+      function seekToLyricLine(i) {
+        const line = lyricsState.lines && lyricsState.lines[i];
+        if (!line || line.time == null || !ytReady || !ytPlayer.seekTo) return;
+        const t = Math.max(0, line.time + lyricsOffsetFor(lyricsState.trackId));
+        ytPlayer.seekTo(t, true);
+        lyricsUserScrollUntil = 0;
+        updateProgressUI();
+        updateLyricsHighlight();
+      }
+
+      /* FOCUS / KARAOKE: previous, current and next line. */
+      function updateFocusLines(idx) {
+        const lines = lyricsState.lines || [];
+        const text = (i) =>
+          i < 0 || i >= lines.length ? "" : lines[i].text || "* * *";
+        const set = (id, i, fallback) => {
+          const el = $id(id);
+          if (!el) return el;
+          el.textContent = text(i) || fallback || "";
+          el.dataset.i = i >= 0 && i < lines.length ? String(i) : "";
+          return el;
+        };
+        set("lf-prev", idx - 1);
+        const cur = set("lf-cur", idx, "* * *");
+        set("lf-next", idx + 1);
+        if (cur) {
+          cur.dataset.full = cur.textContent;
+          cur.dataset.sung = "";
+          cur.classList.remove("bump");
+          void cur.offsetWidth; // restart the slide-in
+          cur.classList.add("bump");
+        }
+      }
+
+      /* KARAOKE fill: called on every progress tick and every frame. */
+      function updateKaraokeFill() {
+        if (
+          !lyricsMode ||
+          lyricsOpts.view !== "karaoke" ||
+          lyricsState.status !== "ok" ||
+          !lyricsState.synced
+        ) {
+          return;
+        }
+        const cur = $id("lf-cur");
+        if (!cur) return;
+        const { current, duration } = currentPlaybackTimes();
+        const t = current - lyricsOffsetFor(lyricsState.trackId);
+        const p = lyricLineProgress(
+          lyricsState.lines,
+          lyricsActiveIdx,
+          t,
+          duration,
+        );
+        // Split by characters so the fill follows wrapped lines in order.
+        const full = cur.dataset.full || "";
+        const n = String(Math.round(p * full.length));
+        if (cur.dataset.sung === n) return;
+        cur.dataset.sung = n;
+        const done = document.createElement("span");
+        const todo = document.createElement("span");
+        done.className = "k-done";
+        todo.className = "k-todo";
+        done.textContent = full.slice(0, Number(n));
+        todo.textContent = full.slice(Number(n));
+        cur.replaceChildren(done, todo);
       }
 
       function updateLyricsOffsetLabel() {
@@ -4815,8 +5239,13 @@
 
         const offset = lyricsOffsetFor(lyricsState.trackId);
         const idx = lyricIndexAt(lyricsState.lines, current - offset);
-        if (idx === lyricsActiveIdx) return;
+        if (idx === lyricsActiveIdx) {
+          updateKaraokeFill();
+          return;
+        }
         lyricsActiveIdx = idx;
+        updateFocusLines(idx);
+        updateKaraokeFill();
         const rows = container.children;
         for (let i = 0; i < rows.length; i++) {
           rows[i].classList.toggle("active", i === idx);
@@ -4836,7 +5265,12 @@
 
       /* Current lyric line for the LCD / floating window. */
       function currentLyricText() {
-        if (!lyricsMode || lyricsState.status !== "ok" || !lyricsState.synced) {
+        if (
+          !lyricsMode ||
+          lyricsOpts.lcd === "off" ||
+          lyricsState.status !== "ok" ||
+          !lyricsState.synced
+        ) {
           return "";
         }
         const line = lyricsState.lines[lyricsActiveIdx];
@@ -4848,6 +5282,29 @@
         const later = $id("lyrics-later");
         if (earlier) earlier.onclick = () => nudgeLyrics(-0.5);
         if (later) later.onclick = () => nudgeLyrics(0.5);
+        buildLyricsOptionsUI();
+        const optsBtn = $id("lyrics-opts-btn");
+        const optsDone = $id("lyrics-opts-done");
+        const optsPanel = $id("lyrics-opts");
+        if (optsBtn) optsBtn.onclick = () => toggleLyricsOptions();
+        if (optsDone) optsDone.onclick = () => toggleLyricsOptions(false);
+        if (optsPanel) {
+          optsPanel.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              toggleLyricsOptions(false);
+            }
+          });
+        }
+        ["lf-prev", "lf-cur", "lf-next"].forEach((id) => {
+          const el = $id(id);
+          if (el) {
+            el.onclick = () => {
+              if (el.dataset.i !== "") seekToLyricLine(Number(el.dataset.i));
+            };
+          }
+        });
+        applyLyricsOptions();
         const lines = $id("lyrics-lines");
         if (lines) {
           // Let the user read ahead; auto-follow resumes after a few seconds.
