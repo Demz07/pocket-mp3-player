@@ -1652,6 +1652,244 @@
         box-shadow: inset 0 0 0 2px var(--lcd-bg);
       }
 
+      /* =====================================================
+           LYRICS SCREEN (LYRICS rim switch)
+        ===================================================== */
+      .lyrics-bezel {
+        background: linear-gradient(180deg, #14171c 0%, #262b33 100%);
+        border-radius: 16px;
+        padding: 8px;
+        box-shadow:
+          inset 0 4px 10px rgba(0, 0, 0, 0.95),
+          0 2px 1px rgba(255, 255, 255, 0.55);
+        border: 2px solid var(--case-border);
+      }
+      .lyrics-bezel[hidden],
+      #app-container.compact-widget .lyrics-bezel {
+        display: none;
+      }
+      .lyrics-screen {
+        position: relative;
+        display: grid;
+        grid-template-columns: 104px minmax(0, 1fr);
+        gap: 10px;
+        height: 178px;
+        padding: 8px 8px 8px 9px;
+        border-radius: 8px;
+        background-color: var(--lcd-bg);
+        color: var(--lcd-ink);
+        border: 2px solid rgba(0, 0, 0, 0.35);
+        box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+        isolation: isolate;
+      }
+      /* Blurred thumbnail glow behind everything, then LCD dot pattern */
+      .lyrics-bg {
+        position: absolute;
+        inset: -24px;
+        background-size: cover;
+        background-position: center;
+        filter: blur(16px) saturate(1.3);
+        opacity: 0.35;
+        mix-blend-mode: multiply;
+        z-index: -2;
+        transition: background-image 0.3s;
+      }
+      .lyrics-screen::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(0, 0, 0, 0.07) 50%, transparent 50%),
+          linear-gradient(90deg, rgba(0, 0, 0, 0.05) 50%, transparent 50%);
+        background-size:
+          100% 3px,
+          3px 100%;
+      }
+      .lyrics-art {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+      .lyrics-thumb {
+        width: 104px;
+        height: 104px;
+        border-radius: 6px;
+        overflow: hidden;
+        border: 2px solid var(--lcd-ink);
+        background: var(--lcd-bg-dark);
+        box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+        position: relative;
+      }
+      .lyrics-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .lyrics-thumb img.broken {
+        visibility: hidden;
+      }
+      .lyrics-song {
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
+      }
+      .lyrics-artist {
+        font-size: 7px;
+        opacity: 0.75;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: -3px;
+      }
+      .lyrics-body {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+        min-height: 0;
+      }
+      .lyrics-head {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 7px;
+        min-height: 14px;
+      }
+      .lyrics-tag {
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+        padding: 2px 4px;
+        border-radius: 2px;
+        font-weight: 700;
+      }
+      .lyrics-tag:empty {
+        display: none;
+      }
+      .lyrics-sync {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .lyrics-sync[hidden] {
+        display: none;
+      }
+      .lyrics-sync button,
+      .lyrics-retry {
+        font-family: "Silkscreen", monospace;
+        font-size: 7px;
+        font-weight: 700;
+        background: transparent;
+        border: 1px solid var(--lcd-ink);
+        color: var(--lcd-ink);
+        border-radius: 2px;
+        padding: 1px 5px;
+        line-height: 10px;
+        cursor: pointer;
+      }
+      .lyrics-sync button:hover,
+      .lyrics-retry:hover {
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+      }
+      .lyrics-offset {
+        min-width: 30px;
+        text-align: center;
+      }
+      .lyrics-lines {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+        padding: 52px 2px;
+        -webkit-mask-image: linear-gradient(
+          transparent,
+          #000 22%,
+          #000 78%,
+          transparent
+        );
+        mask-image: linear-gradient(
+          transparent,
+          #000 22%,
+          #000 78%,
+          transparent
+        );
+        overscroll-behavior: contain;
+      }
+      .lyrics-lines::-webkit-scrollbar {
+        display: none;
+      }
+      .lyric-line {
+        font-size: 9px;
+        line-height: 1.35;
+        padding: 2px 4px;
+        margin: 1px 0;
+        border-radius: 3px;
+        opacity: 0.45;
+        transition:
+          opacity 0.2s,
+          background 0.2s;
+        word-break: break-word;
+      }
+      .lyrics-lines.synced .lyric-line {
+        cursor: pointer;
+      }
+      .lyrics-lines.synced .lyric-line:hover {
+        background: rgba(0, 0, 0, 0.1);
+      }
+      .lyric-line.past {
+        opacity: 0.62;
+      }
+      .lyric-line.gap {
+        letter-spacing: 3px;
+      }
+      .lyric-line.active {
+        opacity: 1;
+        font-weight: 700;
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+      }
+      .lyrics-lines.synced .lyric-line.active:hover {
+        background: var(--lcd-ink);
+      }
+      .lyrics-lines.plain .lyric-line {
+        opacity: 0.9;
+      }
+      .lyrics-msg {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-align: center;
+        font-size: 8px;
+        line-height: 1.5;
+        padding: 0 8px;
+      }
+      .lyrics-msg small {
+        font-size: 7px;
+        opacity: 0.7;
+      }
+      .lyrics-msg.loading span:first-child {
+        animation: ipBlink 0.8s steps(2) infinite;
+      }
+      .rim-switch[aria-pressed="true"] .px-icon {
+        fill: currentColor;
+      }
+
       /* Compact Mode when MINI switch is engaged */
       #app-container.compact-widget .drawer-panel {
         display: none !important;
@@ -1719,6 +1957,7 @@
         .ip-bar.busy::after,
         .pl-item.checking .pl-item-num,
         .pl-item.checking .pl-thumb-badge,
+        .lyrics-msg.loading span:first-child,
         .pl-item.playing .pl-item-num.now i {
           animation: none !important;
         }
@@ -1747,6 +1986,15 @@
         }
         .lcd-top {
           grid-template-columns: 52px 1fr 48px;
+        }
+        .lyrics-screen {
+          grid-template-columns: 86px minmax(0, 1fr);
+          gap: 8px;
+          height: 170px;
+        }
+        .lyrics-thumb {
+          width: 86px;
+          height: 86px;
         }
       }
     </style>
@@ -1787,6 +2035,18 @@
             <span class="hw-model-tag">Y2K-MP3</span>
           </div>
           <div class="hw-rim-switches">
+            <button
+              class="rim-switch"
+              id="btn-lyrics"
+              onclick="toggleLyricsMode()"
+              title="Thumbnail + lyrics screen"
+              aria-pressed="false"
+            >
+              <svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M7 1h4v3H8v5H7v1H6v1H3v-1H2V8h1V7h3v1h1V1z" />
+              </svg>
+              <span>LYRICS</span>
+            </button>
             <button
               class="rim-switch"
               id="btn-compact"
@@ -1886,6 +2146,45 @@
               <span id="time-current">00:00</span>
               <span class="bitrate-badge" id="bitrate-tag">44KHZ STEREO</span>
               <span id="time-total">03:46</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thumbnail + lyrics screen (LYRICS rim switch) -->
+        <div class="lyrics-bezel" id="lyrics-bezel" hidden>
+          <div class="lyrics-screen" id="lyrics-screen">
+            <div class="lyrics-bg" id="lyrics-bg"></div>
+            <div class="lyrics-art">
+              <div class="lyrics-thumb">
+                <img id="lyrics-thumb" alt="" draggable="false" />
+              </div>
+              <div class="lyrics-song" id="lyrics-song"></div>
+              <div class="lyrics-artist" id="lyrics-artist"></div>
+            </div>
+            <div class="lyrics-body">
+              <div class="lyrics-head">
+                <span class="lyrics-tag" id="lyrics-tag"></span>
+                <span class="lyrics-sync" id="lyrics-sync" hidden>
+                  <button
+                    type="button"
+                    id="lyrics-earlier"
+                    title="Lyrics late? Show them earlier"
+                    aria-label="Show lyrics earlier"
+                  >
+                    -
+                  </button>
+                  <span class="lyrics-offset" id="lyrics-offset">0.0S</span>
+                  <button
+                    type="button"
+                    id="lyrics-later"
+                    title="Lyrics early (video has an intro)? Show them later"
+                    aria-label="Show lyrics later"
+                  >
+                    +
+                  </button>
+                </span>
+              </div>
+              <div class="lyrics-lines" id="lyrics-lines" aria-live="off"></div>
             </div>
           </div>
         </div>
@@ -3008,6 +3307,7 @@
           if (titleEl) titleEl.textContent = "NO TRACKS IN MEMORY";
           if (artistEl) artistEl.textContent = "TAP [+] TO ADD YOUTUBE LINKS";
           if (idxEl) idxEl.textContent = "00/00";
+          refreshLyricsForCurrent();
           renderHardwareUIFrame();
           return;
         }
@@ -3022,6 +3322,7 @@
         if (thumbImg)
           thumbImg.src = `https://i.ytimg.com/vi/${track.id}/mqdefault.jpg`;
         updateMediaSessionState();
+        refreshLyricsForCurrent();
         renderHardwareUIFrame();
       }
 
@@ -3065,6 +3366,7 @@
           if (curEl) curEl.textContent = formatTime(current);
           if (totEl) totEl.textContent = formatTime(duration);
         }
+        updateLyricsHighlight();
       }
 
       function seekToRatio(pos) {
@@ -3079,6 +3381,8 @@
           if (thumb) thumb.style.left = `${clamped * 100}%`;
           if (curEl) curEl.textContent = formatTime(clamped * duration);
           ytPlayer.seekTo(clamped * duration, true);
+          lyricsUserScrollUntil = 0;
+          updateLyricsHighlight();
           renderHardwareUIFrame();
         }
       }
@@ -3944,8 +4248,16 @@
       /* =========================================================
            8. DRAWER & SKIN CUSTOMIZATION
         ========================================================= */
+      function floatingWidgetHeight(isDrawerOpen) {
+        const compact = appContainer.classList.contains("compact-widget");
+        return (
+          (isDrawerOpen ? 760 : 275) +
+          (lyricsMode && !compact ? LYRICS_SCREEN_EXTRA_H : 0)
+        );
+      }
+
       function resizeFloatingWidgetWindow(isDrawerOpen) {
-        const targetHeight = isDrawerOpen ? 760 : 275;
+        const targetHeight = floatingWidgetHeight(isDrawerOpen);
         try {
           if (pipWindow && !pipWindow.closed && pipWindow.resizeTo) {
             pipWindow.resizeTo(465, targetHeight);
@@ -4110,6 +4422,442 @@
         renderHardwareUIFrame();
       }
 
+      /* =========================================================
+           LYRICS MODE: big thumbnail + synced lyrics from LRCLIB
+        ========================================================= */
+      const LYRICS_STORAGE_KEY = "y2k-mp3:lyrics";
+      const LYRICS_API = "https://lrclib.net/api/search";
+      const LYRICS_SCREEN_EXTRA_H = 214; // floating window growth
+      let lyricsMode = false;
+      const lyricsCache = new Map(); // "id|title|artist" -> result
+      const lyricsOffsets = new Map(); // video id -> seconds
+      let lyricsState = { key: null, status: "idle", lines: [] };
+      let lyricsActiveIdx = -2;
+      let lyricsUserScrollUntil = 0;
+      let lyricsReqSeq = 0;
+      try {
+        lyricsMode = window.localStorage.getItem(LYRICS_STORAGE_KEY) === "1";
+      } catch (e) {}
+
+      function toggleLyricsMode() {
+        setLyricsMode(!lyricsMode);
+        lcdFlash(lyricsMode ? "LYRICS ON" : "LYRICS OFF");
+      }
+
+      function setLyricsMode(on) {
+        lyricsMode = !!on;
+        try {
+          window.localStorage.setItem(
+            LYRICS_STORAGE_KEY,
+            lyricsMode ? "1" : "0",
+          );
+        } catch (e) {}
+        appContainer.classList.toggle("lyrics-mode", lyricsMode);
+        const btn = $id("btn-lyrics");
+        if (btn) {
+          btn.classList.toggle("engaged", lyricsMode);
+          btn.setAttribute("aria-pressed", lyricsMode ? "true" : "false");
+        }
+        const bezel = $id("lyrics-bezel");
+        if (bezel) bezel.hidden = !lyricsMode;
+        if (lyricsMode) {
+          // Leaving MINI so the lyrics screen is actually visible.
+          if (appContainer.classList.contains("compact-widget")) {
+            toggleCompactWidget();
+          }
+          lyricsActiveIdx = -2;
+          refreshLyricsForCurrent();
+          renderLyrics();
+        }
+        const drawer = $id("drawer-panel");
+        resizeFloatingWidgetWindow(
+          !!(drawer && drawer.classList.contains("open")),
+        );
+        renderHardwareUIFrame();
+      }
+
+      function currentPlaybackTimes() {
+        if (!ytReady || !ytPlayer || !ytPlayer.getDuration) {
+          return { current: 0, duration: 0 };
+        }
+        return {
+          current: ytPlayer.getCurrentTime() || 0,
+          duration: ytPlayer.getDuration() || 0,
+        };
+      }
+
+      function lyricsOffsetFor(id) {
+        return lyricsOffsets.get(id) || 0;
+      }
+
+      function updateLyricsHeader(track) {
+        const songEl = $id("lyrics-song");
+        const artistEl = $id("lyrics-artist");
+        const img = $id("lyrics-thumb");
+        const bg = $id("lyrics-bg");
+        if (songEl) songEl.textContent = track ? track.title : "NO SONG";
+        if (artistEl) artistEl.textContent = track ? track.artist : "";
+        if (!img) return;
+        const id = track ? track.id : "";
+        if (img.dataset.vid === id) return;
+        img.dataset.vid = id;
+        img.classList.remove("broken");
+        if (!id) {
+          img.removeAttribute("src");
+          if (bg) bg.style.backgroundImage = "none";
+          return;
+        }
+        const medium = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+        if (bg) bg.style.backgroundImage = `url("${medium}")`;
+        // Try the sharp 1280x720 thumbnail; YouTube serves a 120x90 grey
+        // placeholder (or a 404) when it doesn't exist, so fall back.
+        img.dataset.fallback = "";
+        const fallback = () => {
+          if (img.dataset.fallback) {
+            img.classList.add("broken");
+            return;
+          }
+          img.dataset.fallback = "1";
+          img.src = medium;
+        };
+        img.onerror = fallback;
+        img.onload = () => {
+          if (img.naturalWidth <= 120) fallback();
+        };
+        img.src = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+      }
+
+      function refreshLyricsForCurrent(force = false) {
+        if (!lyricsMode) return;
+        const track = playlist[currentIndex];
+        updateLyricsHeader(track);
+        if (!track) {
+          lyricsReqSeq++;
+          lyricsState = { key: null, status: "nosong", lines: [] };
+          renderLyrics();
+          return;
+        }
+        if (needsMetadata(track)) {
+          lyricsReqSeq++;
+          lyricsState = { key: null, status: "waiting", lines: [] };
+          renderLyrics();
+          return;
+        }
+        const key = `${track.id}|${track.title}|${track.artist}`;
+        if (!force && key === lyricsState.key) return;
+        loadLyrics(track, key, force);
+      }
+
+      function buildLyricsEntry(match, results, pickedWithDuration) {
+        const base = {
+          results,
+          match,
+          pickedWithDuration,
+          source: `${match.artistName || ""} - ${match.trackName || ""}`,
+        };
+        if (match.syncedLyrics) {
+          const lines = parseLRC(match.syncedLyrics);
+          if (lines.length) {
+            return Object.assign(base, { status: "ok", synced: true, lines });
+          }
+        }
+        if (match.plainLyrics) {
+          const lines = String(match.plainLyrics)
+            .split(/\r?\n/)
+            .map((text) => ({ time: null, text: text.trim() }));
+          return Object.assign(base, { status: "ok", synced: false, lines });
+        }
+        return Object.assign(base, { status: "instrumental", lines: [] });
+      }
+
+      async function waitForDuration(ms) {
+        const until = Date.now() + ms;
+        while (Date.now() < until) {
+          const d = currentPlaybackTimes().duration;
+          if (d > 0) return d;
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        return 0;
+      }
+
+      async function loadLyrics(track, key, force) {
+        const seq = ++lyricsReqSeq;
+        lyricsActiveIdx = -2;
+        const cached = !force && lyricsCache.get(key);
+        if (cached) {
+          lyricsState = Object.assign({ key, trackId: track.id }, cached);
+          renderLyrics();
+          return;
+        }
+        lyricsState = { key, trackId: track.id, status: "loading", lines: [] };
+        renderLyrics();
+
+        const q = cleanLyricsQuery(track.title, track.artist);
+        const attempts = [];
+        if (q.artist) {
+          attempts.push({ track_name: q.track, artist_name: q.artist });
+          attempts.push({ q: `${q.artist} ${q.track}` });
+        }
+        // Title only: risky (same name, other song), so only accept a
+        // result whose length matches the video.
+        attempts.push({ track_name: q.track, strict: true });
+
+        let entry = null;
+        let reached = false;
+        for (const a of attempts) {
+          if (!q.track) break;
+          let duration = currentPlaybackTimes().duration;
+          if (a.strict && !duration) duration = await waitForDuration(4000);
+          if (seq !== lyricsReqSeq) return;
+          if (a.strict && !duration) continue;
+          const params = new URLSearchParams();
+          ["track_name", "artist_name", "q"].forEach((k) => {
+            if (a[k]) params.set(k, a[k]);
+          });
+          try {
+            const res = await fetch(`${LYRICS_API}?${params}`);
+            if (seq !== lyricsReqSeq) return;
+            if (!res.ok) continue;
+            const data = await res.json();
+            if (seq !== lyricsReqSeq) return;
+            reached = true;
+            const match = pickLyricsMatch(
+              data,
+              duration,
+              a.strict ? 15 : Infinity,
+            );
+            if (match) {
+              entry = buildLyricsEntry(match, data, duration > 0);
+              entry.strict = !!a.strict;
+              break;
+            }
+          } catch (e) {
+            if (seq !== lyricsReqSeq) return;
+          }
+        }
+        if (seq !== lyricsReqSeq) return;
+        if (!entry) {
+          entry = { status: reached ? "notfound" : "error", lines: [] };
+        }
+        if (entry.status !== "error") lyricsCache.set(key, entry);
+        lyricsState = Object.assign({ key, trackId: track.id }, entry);
+        renderLyrics();
+      }
+
+      function lyricsMessage(container, main, sub, opts = {}) {
+        const box = document.createElement("div");
+        box.className = "lyrics-msg" + (opts.loading ? " loading" : "");
+        const a = document.createElement("span");
+        a.textContent = main;
+        box.appendChild(a);
+        if (sub) {
+          const b = document.createElement("small");
+          b.textContent = sub;
+          box.appendChild(b);
+        }
+        if (opts.retry) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "lyrics-retry";
+          btn.textContent = "TRY AGAIN";
+          btn.onclick = () => refreshLyricsForCurrent(true);
+          box.appendChild(btn);
+        }
+        container.appendChild(box);
+      }
+
+      function renderLyrics() {
+        const container = $id("lyrics-lines");
+        const tag = $id("lyrics-tag");
+        const sync = $id("lyrics-sync");
+        if (!container) return;
+        container.textContent = "";
+        container.scrollTop = 0;
+        lyricsActiveIdx = -2;
+        const st = lyricsState;
+        const ok = st.status === "ok";
+        container.className =
+          "lyrics-lines" + (ok ? (st.synced ? " synced" : " plain") : "");
+        if (tag) {
+          tag.textContent = ok ? (st.synced ? "SYNCED" : "PLAIN") : "";
+          tag.title = ok && st.source ? `Lyrics: ${st.source}` : "";
+        }
+        if (sync) sync.hidden = !(ok && st.synced);
+        updateLyricsOffsetLabel();
+
+        const track = playlist[currentIndex];
+        const songName = track ? `${track.artist} - ${track.title}` : "";
+        switch (st.status) {
+          case "nosong":
+            lyricsMessage(container, "NO SONG LOADED", "TAP [+] TO ADD MUSIC");
+            return;
+          case "waiting":
+            lyricsMessage(container, "WAITING FOR SONG INFO...", "", {
+              loading: true,
+            });
+            return;
+          case "loading":
+            lyricsMessage(container, "SEARCHING LYRICS...", songName, {
+              loading: true,
+            });
+            return;
+          case "notfound":
+            lyricsMessage(container, "NO LYRICS FOUND", songName, {
+              retry: true,
+            });
+            return;
+          case "error":
+            lyricsMessage(
+              container,
+              "COULDN'T REACH THE LYRICS SERVICE",
+              "CHECK YOUR CONNECTION",
+              { retry: true },
+            );
+            return;
+          case "instrumental":
+            lyricsMessage(container, "INSTRUMENTAL", "NO LYRICS TO SHOW");
+            return;
+          case "idle":
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        st.lines.forEach((line, i) => {
+          const el = document.createElement("div");
+          el.className = "lyric-line" + (line.text ? "" : " gap");
+          el.textContent = line.text || (st.synced ? "* * *" : "\u00a0");
+          if (st.synced) {
+            el.onclick = () => {
+              if (!ytReady || !ytPlayer.seekTo) return;
+              const t = Math.max(0, line.time + lyricsOffsetFor(st.trackId));
+              ytPlayer.seekTo(t, true);
+              lyricsUserScrollUntil = 0;
+              updateProgressUI();
+              updateLyricsHighlight();
+            };
+          }
+          frag.appendChild(el);
+        });
+        container.appendChild(frag);
+        updateLyricsHighlight();
+      }
+
+      function updateLyricsOffsetLabel() {
+        const el = $id("lyrics-offset");
+        if (!el) return;
+        const o = lyricsOffsetFor(lyricsState.trackId);
+        el.textContent = `${o > 0 ? "+" : ""}${o.toFixed(1)}S`;
+      }
+
+      function nudgeLyrics(delta) {
+        const id = lyricsState.trackId;
+        if (!id) return;
+        const next = Math.round((lyricsOffsetFor(id) + delta) * 10) / 10;
+        lyricsOffsets.set(id, Math.max(-30, Math.min(30, next)));
+        updateLyricsOffsetLabel();
+        lyricsActiveIdx = -2;
+        lyricsUserScrollUntil = 0;
+        updateLyricsHighlight();
+      }
+
+      function scrollLyricTo(container, top) {
+        const reduce =
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        container.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+      }
+
+      /* Runs on every progress tick (4x a second) and after seeks. */
+      function updateLyricsHighlight() {
+        if (!lyricsMode || lyricsState.status !== "ok") return;
+        const container = $id("lyrics-lines");
+        if (!container) return;
+        const { current, duration } = currentPlaybackTimes();
+
+        // The search may have run before the video length was known:
+        // re-pick once it is, in case a better-matching version exists.
+        if (
+          lyricsState.results &&
+          !lyricsState.pickedWithDuration &&
+          duration
+        ) {
+          lyricsState.pickedWithDuration = true;
+          const better = pickLyricsMatch(
+            lyricsState.results,
+            duration,
+            lyricsState.strict ? 15 : Infinity,
+          );
+          if (better && better !== lyricsState.match) {
+            const entry = buildLyricsEntry(better, lyricsState.results, true);
+            entry.strict = lyricsState.strict;
+            lyricsCache.set(lyricsState.key, entry);
+            lyricsState = Object.assign(
+              { key: lyricsState.key, trackId: lyricsState.trackId },
+              entry,
+            );
+            renderLyrics();
+            return;
+          }
+        }
+
+        const userScrolling = Date.now() < lyricsUserScrollUntil;
+        if (!lyricsState.synced) {
+          // Plain lyrics: scroll along with the song.
+          if (!userScrolling && duration > 0) {
+            const max = container.scrollHeight - container.clientHeight;
+            const target = Math.round((current / duration) * max);
+            if (Math.abs(container.scrollTop - target) > 2) {
+              container.scrollTop = target;
+            }
+          }
+          return;
+        }
+
+        const offset = lyricsOffsetFor(lyricsState.trackId);
+        const idx = lyricIndexAt(lyricsState.lines, current - offset);
+        if (idx === lyricsActiveIdx) return;
+        lyricsActiveIdx = idx;
+        const rows = container.children;
+        for (let i = 0; i < rows.length; i++) {
+          rows[i].classList.toggle("active", i === idx);
+          rows[i].classList.toggle("past", i < idx);
+        }
+        if (!userScrolling) {
+          const row = idx >= 0 ? rows[idx] : rows[0];
+          if (row) {
+            scrollLyricTo(
+              container,
+              row.offsetTop - container.clientHeight / 2 + row.offsetHeight / 2,
+            );
+          }
+        }
+        renderHardwareUIFrame();
+      }
+
+      /* Current lyric line for the LCD / floating window. */
+      function currentLyricText() {
+        if (!lyricsMode || lyricsState.status !== "ok" || !lyricsState.synced) {
+          return "";
+        }
+        const line = lyricsState.lines[lyricsActiveIdx];
+        return line && line.text ? line.text.toUpperCase() : "";
+      }
+
+      function initLyrics() {
+        const earlier = $id("lyrics-earlier");
+        const later = $id("lyrics-later");
+        if (earlier) earlier.onclick = () => nudgeLyrics(-0.5);
+        if (later) later.onclick = () => nudgeLyrics(0.5);
+        const lines = $id("lyrics-lines");
+        if (lines) {
+          // Let the user read ahead; auto-follow resumes after a few seconds.
+          const hold = () => (lyricsUserScrollUntil = Date.now() + 4000);
+          lines.addEventListener("wheel", hold, { passive: true });
+          lines.addEventListener("touchmove", hold, { passive: true });
+        }
+        setLyricsMode(lyricsMode);
+      }
+
       function toggleCompactWidget() {
         const isCompact = appContainer.classList.toggle("compact-widget");
         const btn = $id("btn-compact");
@@ -4137,6 +4885,7 @@
       function exposeGlobalsToWindow(targetWin) {
         if (!targetWin) return;
         Object.assign(targetWin, {
+          toggleLyricsMode,
           togglePlay,
           prevTrack,
           nextTrack,
@@ -4332,6 +5081,7 @@
           title: playlist.length
             ? `${num}. ${track.artist} - ${track.title}.MP3`
             : track.title,
+          lyric: currentLyricText(),
           now: performance.now(),
         };
       }
@@ -4472,7 +5222,11 @@
         ctx.fillText(
           fitText(
             ctx,
-            playlist.length ? st.track.artist : "Y2K POCKET AUDIO",
+            playlist.length
+              ? st.lyric
+                ? `> ${st.lyric}`
+                : st.track.artist
+              : "Y2K POCKET AUDIO",
             textW,
           ),
           textX,
@@ -5019,7 +5773,7 @@
 
           pipWindow = await window.documentPictureInPicture.requestWindow({
             width: 465,
-            height: isDrawerOpen ? 760 : 275,
+            height: floatingWidgetHeight(isDrawerOpen),
           });
 
           [...document.styleSheets].forEach((sheet) => {
@@ -5187,6 +5941,7 @@
       updateEqualizer();
       initQueueToolbar();
       initImportProgress();
+      initLyrics();
       renderPlaylistUI();
       updateLCDDisplay();
       if (playlist[currentIndex]) loadCanvasArt(playlist[currentIndex].id);
