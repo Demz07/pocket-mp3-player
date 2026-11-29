@@ -252,7 +252,10 @@
           inset 0 1px 0 #fff;
         transition:
           transform 0.08s,
-          box-shadow 0.08s;
+          box-shadow 0.08s,
+          background 0.2s,
+          color 0.2s,
+          filter 0.15s;
         white-space: nowrap;
       }
       .rim-switch:active,
@@ -296,6 +299,7 @@
         cursor: pointer;
         touch-action: none;
         background: transparent;
+        transition: opacity 0.25s ease;
       }
       /* Keep the canvas overlay in step with the HI-CONTRAST LCD toggle */
       .lcd-bezel.retro-contrast #hw-widget-video {
@@ -760,6 +764,14 @@
         max-height: 640px;
         padding: 12px 12px 14px 12px;
       }
+      .drawer-panel > * {
+        opacity: 0;
+        transition: opacity 0.16s ease;
+      }
+      .drawer-panel.open > * {
+        opacity: 1;
+        transition: opacity 0.24s ease 0.08s;
+      }
 
       .drawer-tabs {
         display: flex;
@@ -816,6 +828,36 @@
       }
       .tab-content.active {
         display: flex;
+        animation: uiFadeUp 0.24s ease-out;
+      }
+
+      /* Shared UI motion (all switched off for prefers-reduced-motion) */
+      @keyframes uiFadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(5px);
+        }
+      }
+      @keyframes uiFade {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes uiFadeOut {
+        to {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+      }
+      .ui-swap {
+        animation: uiFadeUp 0.26s ease-out;
+      }
+      .ui-leaving {
+        animation: uiFadeOut 0.18s ease forwards !important;
+        pointer-events: none;
+      }
+      .speaker-grille {
+        animation: uiFade 0.3s ease-out;
       }
 
       /* Playlist Matrix Box */
@@ -1235,6 +1277,7 @@
 
       /* Import progress panel */
       .import-progress {
+        animation: uiFadeUp 0.24s ease-out;
         background: #14181f;
         color: #00ff66;
         border: 2px solid var(--case-border);
@@ -1655,26 +1698,39 @@
       /* =====================================================
            LYRICS SCREEN (LYRICS rim switch)
         ===================================================== */
-      .lyrics-bezel {
-        background: linear-gradient(180deg, #14171c 0%, #262b33 100%);
-        border-radius: 16px;
-        padding: 8px;
-        box-shadow:
-          inset 0 4px 10px rgba(0, 0, 0, 0.95),
-          0 2px 1px rgba(255, 255, 255, 0.55);
-        border: 2px solid var(--case-border);
+      /* The lyrics view lives on the main LCD glass: the LCD grows a little and
+         its contents fade out while the lyrics fade in on top. */
+      #app-container {
+        --lyr-view-h: 190px;
       }
-      .lyrics-bezel[hidden],
-      #app-container.compact-widget .lyrics-bezel {
-        display: none;
+      #lcd-screen > * {
+        transition: opacity 0.22s ease;
+      }
+      #app-container.lyrics-mode #lcd-screen {
+        min-height: var(--lyr-view-h);
+      }
+      #app-container.lyrics-mode #lcd-screen > * {
+        opacity: 0;
+      }
+      #app-container.lyrics-mode #hw-widget-video {
+        opacity: 0.001; /* still a live surface for FLOAT */
+        pointer-events: none;
       }
       .lyrics-screen {
-        position: relative;
+        position: absolute;
+        inset: 8px;
+        z-index: 12;
         display: grid;
         grid-template-columns: 104px minmax(0, 1fr);
-        gap: 10px;
-        height: 178px;
-        padding: 8px 8px 8px 9px;
+        grid-template-rows: minmax(0, 1fr) auto;
+        column-gap: 10px;
+        row-gap: 5px;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 0.3s ease,
+          visibility 0s linear 0.3s;
+        padding: 8px 8px 7px 9px;
         border-radius: 8px;
         background-color: var(--lcd-bg);
         color: var(--lcd-ink);
@@ -1682,6 +1738,99 @@
         box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.45);
         overflow: hidden;
         isolation: isolate;
+      }
+      #app-container.lyrics-mode .lyrics-screen {
+        opacity: 1;
+        visibility: visible;
+        transition:
+          opacity 0.32s ease 0.06s,
+          visibility 0s;
+      }
+      /* Time / progress strip along the bottom of the lyrics view */
+      .lyrics-strip {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding-top: 5px;
+        border-top: 1px dashed
+          color-mix(in srgb, var(--lcd-ink) 45%, transparent);
+        font-size: 7px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .ls-badge {
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+        padding: 2px 4px 1px;
+        border-radius: 2px;
+        min-width: 30px;
+        text-align: center;
+        transition: background 0.2s;
+      }
+      .ls-time {
+        font-variant-numeric: tabular-nums;
+      }
+      .ls-track {
+        flex: 1;
+        min-width: 30px;
+        height: 8px;
+        padding: 1px;
+        border: 1px solid var(--lcd-ink);
+        border-radius: 2px;
+        position: relative;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .ls-track::before {
+        content: "";
+        position: absolute;
+        inset: -7px -2px; /* bigger touch target */
+      }
+      .ls-track:focus-visible {
+        outline: 1px dashed var(--lcd-ink);
+        outline-offset: 3px;
+      }
+      .ls-fill {
+        height: 100%;
+        width: 0;
+        background: var(--lcd-ink);
+        border-radius: 1px;
+        transition: width 0.25s linear;
+      }
+      .ls-track.dragging .ls-fill {
+        transition: none;
+      }
+      .ls-idx {
+        opacity: 0.75;
+      }
+      /* LCD messages (REPEAT ON, RECONNECTING...) while lyrics are shown */
+      .lyrics-toast {
+        position: absolute;
+        left: 50%;
+        bottom: 25px;
+        z-index: 4;
+        max-width: 86%;
+        padding: 3px 7px 2px;
+        border-radius: 3px;
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+        font-size: 7px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        pointer-events: none;
+        opacity: 0;
+        transform: translate(-50%, 6px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .lyrics-toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
       }
       /* Blurred thumbnail glow behind everything, then LCD dot pattern */
       .lyrics-bg {
@@ -1729,6 +1878,10 @@
         height: 100%;
         object-fit: cover;
         display: block;
+        transition: opacity 0.3s ease;
+      }
+      .lyrics-thumb img.loading {
+        opacity: 0;
       }
       .lyrics-thumb img.broken {
         visibility: hidden;
@@ -2011,6 +2164,7 @@
 
       /* Display options panel */
       .lyrics-opts {
+        animation: uiFadeUp 0.2s ease-out;
         position: absolute;
         inset: 0;
         z-index: 5;
@@ -2175,6 +2329,14 @@
         .song-title {
           padding-left: 0;
         }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          transition-delay: 0s !important;
+          animation-duration: 0.01ms !important;
+          animation-delay: 0s !important;
+        }
       }
 
       @media (max-width: 480px) {
@@ -2198,10 +2360,12 @@
         .lcd-top {
           grid-template-columns: 52px 1fr 48px;
         }
+        #app-container {
+          --lyr-view-h: 184px;
+        }
         .lyrics-screen {
           grid-template-columns: 86px minmax(0, 1fr);
-          gap: 8px;
-          height: 170px;
+          column-gap: 8px;
         }
         .lyrics-thumb {
           width: 86px;
@@ -2359,11 +2523,15 @@
               <span id="time-total">03:46</span>
             </div>
           </div>
-        </div>
 
-        <!-- Thumbnail + lyrics screen (LYRICS rim switch) -->
-        <div class="lyrics-bezel" id="lyrics-bezel" hidden>
-          <div class="lyrics-screen" id="lyrics-screen">
+          <!-- Lyrics view: LYRICS switches this same screen between the player
+                 and the lyrics (crossfade). -->
+          <div
+            class="lyrics-screen"
+            id="lyrics-screen"
+            aria-hidden="true"
+            inert
+          >
             <div class="lyrics-bg" id="lyrics-bg"></div>
             <div class="lyrics-art">
               <div class="lyrics-thumb" id="lyrics-thumb-box">
@@ -2416,6 +2584,30 @@
                 <div class="lf-line lf-next" id="lf-next"></div>
               </div>
             </div>
+            <div class="lyrics-strip" id="lyrics-strip">
+              <span class="ls-badge" id="ls-badge">READY</span>
+              <span class="ls-time" id="ls-cur">00:00</span>
+              <div
+                class="ls-track"
+                id="ls-track"
+                role="slider"
+                tabindex="0"
+                aria-label="Seek"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                title="Tap or drag to seek"
+              >
+                <div class="ls-fill" id="ls-fill"></div>
+              </div>
+              <span class="ls-time" id="ls-total">--:--</span>
+              <span class="ls-idx" id="ls-idx">00/00</span>
+            </div>
+            <div
+              class="lyrics-toast"
+              id="lyrics-toast"
+              aria-live="polite"
+            ></div>
             <div
               class="lyrics-opts"
               id="lyrics-opts"
@@ -3095,6 +3287,7 @@
         const led = $id("hw-led");
         if (el) el.textContent = statusFlashText;
         if (led) led.classList.toggle("busy", isBusy);
+        if (lyricsMode) showLyricsToast(statusFlashText, isBusy);
         renderHardwareUIFrame();
 
         clearTimeout(statusTimeout);
@@ -3105,6 +3298,7 @@
             const ledEl = $id("hw-led");
             if (msgEl) msgEl.textContent = statusFlashText;
             if (ledEl) ledEl.classList.remove("busy");
+            hideLyricsToast();
             renderHardwareUIFrame();
           }, 2600);
         }
@@ -3322,6 +3516,7 @@
         } else if (event.data === YT.PlayerState.ENDED) {
           handleTrackEnded();
         }
+        syncLyricsStrip();
         renderHardwareUIFrame();
       }
 
@@ -3481,6 +3676,7 @@
         if (thumb) thumb.style.left = "0%";
         if (curEl) curEl.textContent = "00:00";
         if (totEl) totEl.textContent = "--:--";
+        syncLyricsStrip({ current: 0, duration: 0 });
       }
 
       /* options.autoplay (default true): when false, the track is cued but not
@@ -3677,6 +3873,7 @@
           if (curEl) curEl.textContent = formatTime(times.current);
           if (totEl) totEl.textContent = formatTime(times.duration);
         }
+        syncLyricsStrip(times);
         updateLyricsHighlight();
       }
 
@@ -3693,6 +3890,7 @@
           if (curEl) curEl.textContent = formatTime(clamped * duration);
           ytPlayer.seekTo(clamped * duration, true);
           lyricsUserScrollUntil = 0;
+          syncLyricsStrip({ current: clamped * duration, duration });
           updateLyricsHighlight();
           renderHardwareUIFrame();
         }
@@ -3882,8 +4080,7 @@
 
       function hideImportProgress() {
         clearTimeout(importHideTimer);
-        const panel = $id("import-progress");
-        if (panel) panel.hidden = true;
+        hideWithFade($id("import-progress"));
       }
 
       function renderImportProgress() {
@@ -3891,7 +4088,7 @@
         const panel = $id("import-progress");
         if (!job || !panel) return;
         const view = importProgressView(job);
-        panel.hidden = false;
+        showWithFade(panel);
         panel.className = `import-progress tone-${view.tone}`;
         const set = (id, fn) => {
           const el = $id(id);
@@ -4290,6 +4487,7 @@
           window.localStorage.setItem(VIEW_STORAGE_KEY, view);
         } catch (e) {}
         renderPlaylistUI();
+        replayAnimation($id("playlist-list"));
       }
 
       function setQueueQuery(query) {
@@ -4562,8 +4760,8 @@
       function floatingWidgetHeight(isDrawerOpen) {
         const compact = appContainer.classList.contains("compact-widget");
         return (
-          (isDrawerOpen ? 760 : 275) +
-          (lyricsMode && !compact ? LYRICS_SCREEN_EXTRA_H : 0)
+          (isDrawerOpen && !compact ? 760 : 275) +
+          (lyricsMode ? LYRICS_SCREEN_EXTRA_H : 0)
         );
       }
 
@@ -4578,7 +4776,9 @@
 
       function toggleDrawer(tabName) {
         if (appContainer.classList.contains("compact-widget")) {
-          appContainer.classList.remove("compact-widget");
+          animateHeight($id("mp3-case"), () =>
+            appContainer.classList.remove("compact-widget"),
+          );
           const compactBtn = $id("btn-compact");
           if (compactBtn) compactBtn.classList.remove("engaged");
         }
@@ -4738,7 +4938,7 @@
         ========================================================= */
       const LYRICS_STORAGE_KEY = "y2k-mp3:lyrics";
       const LYRICS_API = "https://lrclib.net/api/search";
-      const LYRICS_SCREEN_EXTRA_H = 214; // floating window growth
+      const LYRICS_SCREEN_EXTRA_H = 63; // floating window growth (lyrics view)
       let lyricsMode = false;
       const lyricsCache = new Map(); // "id|title|artist" -> result
       const LYRICS_OFFSETS_KEY = "y2k-mp3:lyrics-offsets";
@@ -4851,17 +5051,20 @@
         });
       }
 
-      function toggleLyricsOptions(force) {
+      function toggleLyricsOptions(force, opts = {}) {
         const panel = $id("lyrics-opts");
         const btn = $id("lyrics-opts-btn");
         if (!panel) return;
-        const open = typeof force === "boolean" ? force : panel.hidden;
-        panel.hidden = !open;
+        const isClosed = panel.hidden || panel.classList.contains("ui-leaving");
+        const open = typeof force === "boolean" ? force : isClosed;
+        if (!open && isClosed) return;
+        if (open) showWithFade(panel);
+        else hideWithFade(panel);
         if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
         if (open) {
           const first = panel.querySelector('button[aria-pressed="true"]');
           if (first) first.focus({ preventScroll: true });
-        } else if (btn) {
+        } else if (btn && !opts.keepFocus) {
           btn.focus({ preventScroll: true });
         }
       }
@@ -4876,7 +5079,71 @@
         lcdFlash(lyricsMode ? "LYRICS ON" : "LYRICS OFF");
       }
 
-      function setLyricsMode(on) {
+      function prefersReducedMotion() {
+        return !!(
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+      }
+
+      /* Runs mutate() and smoothly animates el from its old to its new height
+         (used for the lyrics view and MINI). Safe to interrupt mid-way. */
+      function animateHeight(el, mutate, ms = 320) {
+        if (!el || !el.animate || prefersReducedMotion()) {
+          mutate();
+          return;
+        }
+        const from = el.getBoundingClientRect().height;
+        if (el._heightAnim) el._heightAnim.cancel();
+        mutate();
+        const to = el.getBoundingClientRect().height;
+        if (Math.abs(to - from) < 1) return;
+        const prevOverflow = el.style.overflow;
+        el.style.overflow = "hidden";
+        const anim = el.animate(
+          [{ height: `${from}px` }, { height: `${to}px` }],
+          { duration: ms, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        );
+        el._heightAnim = anim;
+        const done = () => {
+          if (el._heightAnim !== anim) return;
+          el._heightAnim = null;
+          el.style.overflow = prevOverflow;
+        };
+        anim.onfinish = done;
+        anim.oncancel = done;
+      }
+
+      /* Fade-out before hiding (the matching fade-in is a CSS animation). */
+      function showWithFade(el) {
+        if (!el) return;
+        clearTimeout(el._leaveTimer);
+        el.classList.remove("ui-leaving");
+        el.hidden = false;
+      }
+      function hideWithFade(el, ms = 180) {
+        if (!el || el.hidden) return;
+        if (prefersReducedMotion()) {
+          el.classList.remove("ui-leaving");
+          el.hidden = true;
+          return;
+        }
+        el.classList.add("ui-leaving");
+        clearTimeout(el._leaveTimer);
+        el._leaveTimer = setTimeout(() => {
+          el.classList.remove("ui-leaving");
+          el.hidden = true;
+        }, ms);
+      }
+      function replayAnimation(el, cls = "ui-swap") {
+        if (!el || prefersReducedMotion()) return;
+        el.classList.remove(cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+      }
+
+      /* LYRICS switches the main screen between the player and the lyrics. */
+      function setLyricsMode(on, opts = {}) {
         lyricsMode = !!on;
         try {
           window.localStorage.setItem(
@@ -4884,28 +5151,138 @@
             lyricsMode ? "1" : "0",
           );
         } catch (e) {}
-        appContainer.classList.toggle("lyrics-mode", lyricsMode);
+        const apply = () =>
+          appContainer.classList.toggle("lyrics-mode", lyricsMode);
+        if (opts.instant) apply();
+        else animateHeight($id("lcd-bezel"), apply);
         const btn = $id("btn-lyrics");
         if (btn) {
           btn.classList.toggle("engaged", lyricsMode);
           btn.setAttribute("aria-pressed", lyricsMode ? "true" : "false");
         }
-        const bezel = $id("lyrics-bezel");
-        if (bezel) bezel.hidden = !lyricsMode;
+        // Only the visible view can be focused / read out.
+        const screen = $id("lyrics-screen");
+        const lcd = $id("lcd-screen");
+        if (screen) {
+          screen.inert = !lyricsMode;
+          screen.setAttribute("aria-hidden", lyricsMode ? "false" : "true");
+        }
+        if (lcd) {
+          lcd.inert = lyricsMode;
+          lcd.setAttribute("aria-hidden", lyricsMode ? "true" : "false");
+        }
         if (lyricsMode) {
-          // Leaving MINI so the lyrics screen is actually visible.
-          if (appContainer.classList.contains("compact-widget")) {
-            toggleCompactWidget();
-          }
           lyricsActiveIdx = -2;
           refreshLyricsForCurrent();
           renderLyrics();
+          syncLyricsStrip();
+          updateLyricsHighlight();
+        } else {
+          toggleLyricsOptions(false, { keepFocus: true });
         }
         const drawer = $id("drawer-panel");
         resizeFloatingWidgetWindow(
           !!(drawer && drawer.classList.contains("open")),
         );
         renderHardwareUIFrame();
+      }
+
+      /* Bottom strip of the lyrics view: state, time, seek bar, track no. */
+      let lyricsStripDragging = false;
+      function syncLyricsStrip(times) {
+        if (!lyricsMode || lyricsStripDragging) return;
+        const t = times || currentPlaybackTimes();
+        const set = (id, text) => {
+          const el = $id(id);
+          if (el && el.textContent !== text) el.textContent = text;
+        };
+        const badge = $id("lcd-state-badge");
+        const idx = $id("lcd-track-idx");
+        set("ls-badge", badge ? badge.textContent : "");
+        set("ls-idx", idx ? idx.textContent : "");
+        set("ls-cur", formatTime(t.current));
+        set("ls-total", t.duration > 0 ? formatTime(t.duration) : "--:--");
+        const pct =
+          t.duration > 0
+            ? Math.min(100, Math.max(0, (t.current / t.duration) * 100))
+            : 0;
+        const fill = $id("ls-fill");
+        if (fill) fill.style.width = `${pct}%`;
+        const bar = $id("ls-track");
+        if (bar) bar.setAttribute("aria-valuenow", String(Math.round(pct)));
+      }
+
+      function initLyricsStrip() {
+        const bar = $id("ls-track");
+        if (!bar) return;
+        const ratioAt = (e) => {
+          const r = bar.getBoundingClientRect();
+          return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        };
+        const preview = (ratio) => {
+          const { duration } = currentPlaybackTimes();
+          const fill = $id("ls-fill");
+          const cur = $id("ls-cur");
+          if (fill) fill.style.width = `${ratio * 100}%`;
+          if (cur && duration > 0)
+            cur.textContent = formatTime(ratio * duration);
+        };
+        const end = (e, commit) => {
+          if (!lyricsStripDragging) return;
+          lyricsStripDragging = false;
+          isDraggingScrubber = false;
+          bar.classList.remove("dragging");
+          if (commit) seekToRatio(ratioAt(e));
+          syncLyricsStrip();
+        };
+        bar.addEventListener("pointerdown", (e) => {
+          if (!(currentPlaybackTimes().duration > 0)) return;
+          lyricsStripDragging = true;
+          isDraggingScrubber = true; // pause progress updates while dragging
+          bar.classList.add("dragging");
+          try {
+            bar.setPointerCapture(e.pointerId);
+          } catch (err) {}
+          preview(ratioAt(e));
+        });
+        bar.addEventListener("pointermove", (e) => {
+          if (lyricsStripDragging) preview(ratioAt(e));
+        });
+        bar.addEventListener("pointerup", (e) => end(e, true));
+        bar.addEventListener("pointercancel", (e) => end(e, false));
+        bar.addEventListener("keydown", (e) => {
+          const { current, duration } = currentPlaybackTimes();
+          if (!(duration > 0)) return;
+          const step = { ArrowLeft: -5, ArrowRight: 5, Home: -1e9, End: 1e9 }[
+            e.key
+          ];
+          if (step === undefined) return;
+          e.preventDefault();
+          seekToRatio(
+            Math.max(0, Math.min(duration - 1, current + step)) / duration,
+          );
+        });
+      }
+
+      /* LCD messages appear as a small toast while the lyrics are shown. */
+      function showLyricsToast(msg, sticky) {
+        const toast = $id("lyrics-toast");
+        if (!toast) return;
+        clearTimeout(toast._hideTimer);
+        toast.textContent = msg;
+        toast.classList.add("show");
+        if (!sticky) {
+          toast._hideTimer = setTimeout(
+            () => toast.classList.remove("show"),
+            2600,
+          );
+        }
+      }
+      function hideLyricsToast() {
+        const toast = $id("lyrics-toast");
+        if (!toast) return;
+        clearTimeout(toast._hideTimer);
+        toast.classList.remove("show");
       }
 
       function currentPlaybackTimes() {
@@ -4944,6 +5321,9 @@
         if (img.dataset.vid === id) return;
         img.dataset.vid = id;
         img.classList.remove("broken");
+        replayAnimation(songEl);
+        replayAnimation(artistEl);
+        if (id) img.classList.add("loading");
         if (!id) {
           img.removeAttribute("src");
           if (bg) bg.style.backgroundImage = "none";
@@ -4957,6 +5337,7 @@
         const fallback = () => {
           if (img.dataset.fallback) {
             img.classList.add("broken");
+            img.classList.remove("loading");
             return;
           }
           img.dataset.fallback = "1";
@@ -4965,12 +5346,14 @@
         img.onerror = fallback;
         img.onload = () => {
           if (img.naturalWidth <= 120) fallback();
+          else img.classList.remove("loading");
         };
         img.src = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
       }
 
       function refreshLyricsForCurrent(force = false) {
         if (!lyricsMode) return;
+        syncLyricsStrip();
         const track = playlist[currentIndex];
         updateLyricsHeader(track);
         if (!track) {
@@ -5262,6 +5645,8 @@
         const ok = st.status === "ok";
         container.className =
           "lyrics-lines" + (ok ? (st.synced ? " synced" : " plain") : "");
+        replayAnimation(container);
+        replayAnimation($id("lyrics-focus"));
         if (tag) {
           tag.textContent = ok ? (st.synced ? "SYNCED" : "PLAIN") : "";
           tag.title = ok && st.source ? `Lyrics: ${st.source}` : "";
@@ -5535,6 +5920,7 @@
           }
         });
         applyLyricsOptions();
+        initLyricsStrip();
         const lines = $id("lyrics-lines");
         if (lines) {
           // Let the user read ahead; auto-follow resumes after a few seconds.
@@ -5542,11 +5928,14 @@
           lines.addEventListener("wheel", hold, { passive: true });
           lines.addEventListener("touchmove", hold, { passive: true });
         }
-        setLyricsMode(lyricsMode);
+        setLyricsMode(lyricsMode, { instant: true });
       }
 
       function toggleCompactWidget() {
-        const isCompact = appContainer.classList.toggle("compact-widget");
+        let isCompact = false;
+        animateHeight($id("mp3-case"), () => {
+          isCompact = appContainer.classList.toggle("compact-widget");
+        });
         const btn = $id("btn-compact");
         if (btn) btn.classList.toggle("engaged", isCompact);
         if (isCompact) resizeFloatingWidgetWindow(false);
@@ -5776,6 +6165,9 @@
       function renderHardwareUIFrame() {
         if (!hwCtx) return;
         const hardware = isInVideoPiP || document.hidden;
+        // Lyrics view covers the LCD: skip the (invisible) redraw unless the
+        // canvas is needed for FLOAT or the background tab.
+        if (lyricsMode && !hardware) return;
         syncCanvasSize(hardware);
         const t = readTheme();
         const st = readLCDState();
