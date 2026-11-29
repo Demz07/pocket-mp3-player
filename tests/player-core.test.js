@@ -669,7 +669,7 @@ test("lyrics offsets round-trip, clamp and drop junk", () => {
     [...m.entries()],
     [
       ["aaaaaaaaaaa", 1.3],
-      ["bbbbbbbbbbb", -30],
+      ["bbbbbbbbbbb", -90],
     ],
   );
   assert.deepEqual(
@@ -692,4 +692,65 @@ test("isRetryableStatus", () => {
   [200, 400, 403, 404].forEach((s) =>
     assert.equal(core.isRetryableStatus(s), false, String(s)),
   );
+});
+
+test("isSameSongName tolerates case, accents and extra words", () => {
+  assert.equal(core.isSameSongName("24K Magic", "24k magic"), true);
+  assert.equal(core.isSameSongName("Café", "CAFE"), true);
+  assert.equal(
+    core.isSameSongName("24K Magic (Radio Edit)", "24K Magic"),
+    true,
+  );
+  assert.equal(core.isSameSongName("Uptown Funk", "24K Magic"), false);
+  assert.equal(core.isSameSongName("Magic", "24K Magician"), false);
+  assert.equal(core.isSameSongName("", "x"), false);
+});
+
+test("mergeLyricsResults dedupes and keeps only the wanted song", () => {
+  const a = [
+    { id: 1, trackName: "24K Magic", duration: 226 },
+    { id: 2, trackName: "Finesse", duration: 190 },
+  ];
+  const b = [
+    { id: 1, trackName: "24K Magic", duration: 226 },
+    { id: 3, trackName: "24K Magic (Live)", duration: 260 },
+    null,
+  ];
+  assert.deepEqual(
+    core.mergeLyricsResults([a, b], "24K Magic").map((r) => r.id),
+    [1, 3],
+  );
+  assert.deepEqual(
+    core.mergeLyricsResults([a, b]).map((r) => r.id),
+    [1, 2, 3],
+  );
+  assert.deepEqual(core.mergeLyricsResults(null), []);
+});
+
+test("merged results let pickLyricsMatch find the version matching the video", () => {
+  const byArtist = [
+    { id: 1, trackName: "Song", duration: 200, syncedLyrics: "[00:01.00]a" },
+  ];
+  const byQuery = [
+    { id: 2, trackName: "Song", duration: 231, syncedLyrics: "[00:01.00]a" },
+  ];
+  const merged = core.mergeLyricsResults([byArtist, byQuery], "Song");
+  assert.equal(core.pickLyricsMatch(merged, 230).id, 2);
+});
+
+test("lyricsLengthGap", () => {
+  assert.equal(core.lyricsLengthGap({ duration: 226 }, 240.04), 14);
+  assert.equal(core.lyricsLengthGap({ duration: 226 }, 220), -6);
+  assert.equal(core.lyricsLengthGap({ duration: 0 }, 220), 0);
+  assert.equal(core.lyricsLengthGap(null, 220), 0);
+  assert.equal(core.lyricsLengthGap({ duration: 200 }, 0), 0);
+});
+
+test("tapSyncOffset lines the tapped line up with now", () => {
+  // Line at 12s heard at 27.4s (0.4s reaction) -> lyrics 15s later.
+  assert.equal(core.tapSyncOffset(27.4, 12), 15);
+  assert.equal(core.tapSyncOffset(5, 10, 0), -5);
+  assert.equal(core.tapSyncOffset(500, 1), core.MAX_LYRICS_OFFSET);
+  assert.equal(core.tapSyncOffset(0, 500), -core.MAX_LYRICS_OFFSET);
+  assert.equal(core.tapSyncOffset(NaN, 1), 0);
 });

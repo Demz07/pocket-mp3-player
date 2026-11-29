@@ -582,6 +582,63 @@
     return usable.reduce((best, r) => (score(r) < score(best) ? r : best));
   }
 
+  /* Same song name? Accent/case/punctuation-insensitive, and tolerant of
+     extra words on either side ("24K Magic" vs "24K Magic (Radio Edit)"). */
+  function isSameSongName(a, b) {
+    const norm = (s) =>
+      foldText(s)
+        .folded.replace(/[^a-z0-9\u0080-\uffff]+/g, " ")
+        .trim();
+    const x = norm(a);
+    const y = norm(b);
+    if (!x || !y) return false;
+    return (
+      x === y || ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `)
+    );
+  }
+
+  /* Combines several LRCLIB result lists into one, without duplicates and
+     (optionally) only results for the wanted song name. */
+  function mergeLyricsResults(lists, trackName) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(lists) ? lists : []).forEach((list) => {
+      (Array.isArray(list) ? list : []).forEach((r) => {
+        if (!r || typeof r !== "object") return;
+        const key =
+          r.id != null
+            ? `id:${r.id}`
+            : `${r.artistName}|${r.trackName}|${r.duration}`;
+        if (seen.has(key)) return;
+        if (trackName && !isSameSongName(r.trackName, trackName)) return;
+        seen.add(key);
+        out.push(r);
+      });
+    });
+    return out;
+  }
+
+  /* Seconds the video runs longer (+) or shorter (-) than the lyrics'
+     version; 0 when either length is unknown. */
+  function lyricsLengthGap(match, videoDuration) {
+    const v = Number(videoDuration) || 0;
+    const l = match ? Number(match.duration) || 0 : 0;
+    if (!v || !l) return 0;
+    return Math.round((v - l) * 10) / 10;
+  }
+
+  /* "Tap the line you hear": the offset that makes `lineTime` line up with
+     the moment of the tap (minus a typical reaction delay). */
+  const MAX_LYRICS_OFFSET = 90;
+  function tapSyncOffset(currentTime, lineTime, reaction = 0.4) {
+    const v = Number(currentTime) - Number(reaction || 0) - Number(lineTime);
+    if (!Number.isFinite(v)) return 0;
+    return Math.max(
+      -MAX_LYRICS_OFFSET,
+      Math.min(MAX_LYRICS_OFFSET, Math.round(v * 10) / 10),
+    );
+  }
+
   /* Lyrics display options: allowed values (first = default). */
   const LYRICS_OPTION_VALUES = {
     view: ["scroll", "focus", "karaoke"],
@@ -652,7 +709,10 @@
      sync next time. Keeps the most recent MAX_SAVED_OFFSETS entries. */
   const MAX_SAVED_OFFSETS = 300;
   const clampOffset = (v) =>
-    Math.max(-30, Math.min(30, Math.round(Number(v) * 10) / 10));
+    Math.max(
+      -MAX_LYRICS_OFFSET,
+      Math.min(MAX_LYRICS_OFFSET, Math.round(Number(v) * 10) / 10),
+    );
 
   function parseLyricsOffsets(raw) {
     let data = raw;
@@ -721,6 +781,11 @@
     parseLRC,
     lyricIndexAt,
     pickLyricsMatch,
+    isSameSongName,
+    mergeLyricsResults,
+    lyricsLengthGap,
+    tapSyncOffset,
+    MAX_LYRICS_OFFSET,
     LYRICS_OPTION_VALUES,
     normalizeLyricsOptions,
     lyricLineProgress,

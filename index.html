@@ -714,9 +714,22 @@
           inset 0 1px 2px #ffffff,
           inset 0 -2px 3px rgba(0, 0, 0, 0.28);
       }
+      /* Main transport (prev / play / next) is bigger than the rest. */
+      .hw-btn.transport {
+        width: 38px;
+        height: 38px;
+      }
+      .hw-btn.transport .px-icon {
+        width: 15px;
+        height: 15px;
+      }
       .hw-btn.play-btn {
-        width: 37px;
-        height: 37px;
+        width: 47px;
+        height: 47px;
+      }
+      .hw-btn.play-btn .px-icon.lg {
+        width: 20px;
+        height: 20px;
       }
       .hw-btn:active,
       .hw-btn.active-mode {
@@ -1982,6 +1995,26 @@
         min-width: 30px;
         text-align: center;
       }
+      .lyrics-sync .lyrics-tapsync[aria-pressed="true"] {
+        background: var(--lcd-ink);
+        color: var(--lcd-bg);
+      }
+      .lyrics-sync .lyrics-tapsync.hint {
+        animation: syncHint 1s steps(2) 6;
+      }
+      @keyframes syncHint {
+        50% {
+          background: var(--lcd-ink);
+          color: var(--lcd-bg);
+        }
+      }
+      /* Waiting for "the line you hear": outline every line as a target. */
+      .lyrics-screen.tap-sync .lyric-line,
+      .lyrics-screen.tap-sync .lf-line {
+        cursor: crosshair;
+        outline: 1px dashed currentColor;
+        outline-offset: -1px;
+      }
       .lyrics-lines {
         position: relative;
         flex: 1;
@@ -2253,19 +2286,6 @@
         fill: currentColor;
       }
 
-      /* Compact Mode when MINI switch is engaged */
-      #app-container.compact-widget .drawer-panel {
-        display: none !important;
-      }
-      #app-container.compact-widget .mp3-hardware {
-        padding: 8px 11px 11px 11px;
-        border-radius: 26px;
-        gap: 6px;
-      }
-      #app-container.compact-widget .speaker-grille {
-        display: none;
-      }
-
       /* Persistent Audio/Playlist Engine Bay */
       #yt-engine-bay {
         position: fixed;
@@ -2348,14 +2368,42 @@
         .speaker-grille {
           gap: 1px;
           padding: 1px;
+          grid-template-columns: repeat(7, 2px);
+          grid-template-rows: repeat(7, 2px);
+        }
+        .speaker-grille .sp-dot,
+        .speaker-grille .sp-empty {
+          width: 2px;
+          height: 2px;
+        }
+        /* Room for the bigger transport buttons */
+        .controls-bar,
+        .button-clusters {
+          gap: 4px;
+        }
+        .pill-well {
+          padding: 3px 4px;
+          gap: 4px;
         }
         .hw-btn {
           width: 29px;
           height: 29px;
         }
+        .hw-btn.transport {
+          width: 35px;
+          height: 35px;
+        }
+        .hw-btn.transport .px-icon {
+          width: 14px;
+          height: 14px;
+        }
         .hw-btn.play-btn {
-          width: 34px;
-          height: 34px;
+          width: 43px;
+          height: 43px;
+        }
+        .hw-btn.play-btn .px-icon.lg {
+          width: 18px;
+          height: 18px;
         }
         .lcd-top {
           grid-template-columns: 52px 1fr 48px;
@@ -2370,6 +2418,28 @@
         .lyrics-thumb {
           width: 86px;
           height: 86px;
+        }
+      }
+      @media (max-width: 380px) {
+        .controls-bar .speaker-grille {
+          display: none;
+        }
+        .controls-bar {
+          justify-content: center;
+        }
+      }
+      @media (max-width: 340px) {
+        .hw-btn {
+          width: 26px;
+          height: 26px;
+        }
+        .hw-btn.transport {
+          width: 32px;
+          height: 32px;
+        }
+        .hw-btn.play-btn {
+          width: 39px;
+          height: 39px;
         }
       }
     </style>
@@ -2421,14 +2491,6 @@
                 <path d="M7 1h4v3H8v5H7v1H6v1H3v-1H2V8h1V7h3v1h1V1z" />
               </svg>
               <span>LYRICS</span>
-            </button>
-            <button
-              class="rim-switch"
-              id="btn-compact"
-              onclick="toggleCompactWidget()"
-              title="Toggle Compact Pocket Size"
-            >
-              <span>MINI</span>
             </button>
             <button
               class="rim-switch"
@@ -2548,6 +2610,15 @@
                   <span class="lyrics-sync" id="lyrics-sync" hidden>
                     <button
                       type="button"
+                      class="lyrics-tapsync"
+                      id="lyrics-tapsync"
+                      aria-pressed="false"
+                      title="Out of sync? Tap SYNC, then tap the line you hear"
+                    >
+                      SYNC
+                    </button>
+                    <button
+                      type="button"
                       id="lyrics-earlier"
                       title="Lyrics late? Show them earlier"
                       aria-label="Show lyrics earlier"
@@ -2660,9 +2731,10 @@
             <!-- Center Well: Prev, Play/Pause, Next -->
             <div class="pill-well">
               <button
-                class="hw-btn"
+                class="hw-btn transport"
                 onclick="prevTrack()"
                 title="Previous Track"
+                aria-label="Previous track"
               >
                 <svg class="px-icon" viewBox="0 0 12 12">
                   <path
@@ -2680,7 +2752,12 @@
                   <path d="M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3V1z" />
                 </svg>
               </button>
-              <button class="hw-btn" onclick="nextTrack()" title="Next Track">
+              <button
+                class="hw-btn transport"
+                onclick="nextTrack()"
+                title="Next Track"
+                aria-label="Next track"
+              >
                 <svg class="px-icon" viewBox="0 0 12 12">
                   <path
                     d="M8 2h2v8H8V2zM2 2h2v1h1v1h1v1l1 1-1 1v1H5v1H4v1H2V2z"
@@ -3828,9 +3905,11 @@
         progressTimer = setInterval(updateProgressUI, 250);
         eqTimer = setInterval(() => updateEqualizer(false), 125);
         // ~25 fps canvas redraw so the vinyl spins smoothly.
+        // The lyrics follow the song at the same rate (not just on the
+        // 4x-a-second progress tick), so lines change right on time.
         frameTimer = setInterval(() => {
           renderHardwareUIFrame();
-          updateKaraokeFill();
+          updateLyricsHighlight();
         }, 40);
       }
 
@@ -4758,10 +4837,9 @@
            8. DRAWER & SKIN CUSTOMIZATION
         ========================================================= */
       function floatingWidgetHeight(isDrawerOpen) {
-        const compact = appContainer.classList.contains("compact-widget");
+        // Player case (276px) + the window's 6px padding top and bottom.
         return (
-          (isDrawerOpen && !compact ? 760 : 275) +
-          (lyricsMode ? LYRICS_SCREEN_EXTRA_H : 0)
+          (isDrawerOpen ? 770 : 290) + (lyricsMode ? LYRICS_SCREEN_EXTRA_H : 0)
         );
       }
 
@@ -4775,14 +4853,6 @@
       }
 
       function toggleDrawer(tabName) {
-        if (appContainer.classList.contains("compact-widget")) {
-          animateHeight($id("mp3-case"), () =>
-            appContainer.classList.remove("compact-widget"),
-          );
-          const compactBtn = $id("btn-compact");
-          if (compactBtn) compactBtn.classList.remove("engaged");
-        }
-
         const drawer = $id("drawer-panel");
         const targetTab = $id(`tab-${tabName}`);
         if (!drawer || !targetTab) return;
@@ -4959,6 +5029,15 @@
       let lyricsActiveIdx = -2;
       let lyricsUserScrollUntil = 0;
       let lyricsReqSeq = 0;
+      // Highlight each line a moment early so it is on screen (after the
+      // fade/scroll) right as it is sung.
+      const LYRICS_LEAD = 0.2;
+      // Video and lyrics lengths differing by this much usually means an
+      // intro/outro the lyrics don't have: suggest SYNC.
+      const LYRICS_GAP_HINT = 3;
+      let lyricsTapSync = false; // waiting for "the line you hear" tap
+      let lyricsTapSyncTimer = null;
+      const lyricsGapHinted = new Set(); // video ids already hinted
       try {
         lyricsMode = window.localStorage.getItem(LYRICS_STORAGE_KEY) === "1";
       } catch (e) {}
@@ -5087,7 +5166,7 @@
       }
 
       /* Runs mutate() and smoothly animates el from its old to its new height
-         (used for the lyrics view and MINI). Safe to interrupt mid-way. */
+         (used for the lyrics view). Safe to interrupt mid-way. */
       function animateHeight(el, mutate, ms = 320) {
         if (!el || !el.animate || prefersReducedMotion()) {
           mutate();
@@ -5456,38 +5535,60 @@
         const { isWanted, getDuration, allowStrict } = opts;
         const q = cleanLyricsQuery(track.title, track.artist);
         if (!q.track) return { status: "notfound", lines: [] };
-        const attempts = [];
-        if (q.artist) {
-          attempts.push({ track_name: q.track, artist_name: q.artist });
-          attempts.push({ q: `${q.artist} ${q.track}` });
-        }
-        // Title only: risky (same name, other song), so only accept a
-        // result whose length matches the video.
-        if (allowStrict) attempts.push({ track_name: q.track, strict: true });
-
-        let reached = false;
-        for (const a of attempts) {
-          let duration = getDuration();
-          if (a.strict && !duration) duration = await waitForDuration(4000);
-          if (!isWanted()) return null;
-          if (a.strict && !duration) continue;
+        const toParams = (a) => {
           const params = new URLSearchParams();
           ["track_name", "artist_name", "q"].forEach((k) => {
             if (a[k]) params.set(k, a[k]);
           });
-          const r = await fetchLyricsSearch(params, isWanted);
-          if (!r) return null;
-          if (r.error) continue;
-          reached = true;
-          const match = pickLyricsMatch(
-            r.data,
-            duration,
-            a.strict ? 15 : Infinity,
+          return params;
+        };
+
+        let reached = false;
+        if (q.artist) {
+          // Ask both ways at once and pool the answers: the version whose
+          // length matches the video is the one whose timing matches it.
+          const replies = await Promise.all(
+            [
+              { track_name: q.track, artist_name: q.artist },
+              { q: `${q.artist} ${q.track}` },
+            ].map((a) => fetchLyricsSearch(toParams(a), isWanted)),
           );
-          if (match) {
-            const entry = buildLyricsEntry(match, r.data, duration > 0);
-            entry.strict = !!a.strict;
-            return entry;
+          if (replies.some((r) => !r) || !isWanted()) return null;
+          const lists = replies.filter((r) => !r.error).map((r) => r.data);
+          if (lists.length) reached = true;
+          let pool = mergeLyricsResults(lists, q.track);
+          if (!pool.length && replies[0] && !replies[0].error) {
+            // Names written differently (other script, translation...):
+            // trust the artist + title search as before.
+            pool = mergeLyricsResults([replies[0].data]);
+          }
+          const duration = getDuration();
+          const match = pickLyricsMatch(pool, duration, Infinity);
+          if (match) return buildLyricsEntry(match, pool, duration > 0);
+        }
+
+        // Title only: risky (same name, other song), so only accept a
+        // result whose length matches the video.
+        if (allowStrict) {
+          let duration = getDuration();
+          if (!duration) duration = await waitForDuration(4000);
+          if (!isWanted()) return null;
+          if (duration) {
+            const r = await fetchLyricsSearch(
+              toParams({ track_name: q.track }),
+              isWanted,
+            );
+            if (!r) return null;
+            if (!r.error) {
+              reached = true;
+              const pool = mergeLyricsResults([r.data], q.track);
+              const match = pickLyricsMatch(pool, duration, 15);
+              if (match) {
+                const entry = buildLyricsEntry(match, pool, true);
+                entry.strict = true;
+                return entry;
+              }
+            }
           }
         }
         return { status: reached ? "notfound" : "error", lines: [] };
@@ -5641,7 +5742,13 @@
         container.textContent = "";
         container.scrollTop = 0;
         lyricsActiveIdx = -2;
+        if (lyricsTapSync) {
+          setTapSync(false);
+          hideLyricsToast();
+        }
         const st = lyricsState;
+        const tapBtn = $id("lyrics-tapsync");
+        if (tapBtn && !st.gapChecked) tapBtn.classList.remove("hint");
         const ok = st.status === "ok";
         container.className =
           "lyrics-lines" + (ok ? (st.synced ? " synced" : " plain") : "");
@@ -5699,7 +5806,7 @@
           const el = document.createElement("div");
           el.className = "lyric-line" + (line.text ? "" : " gap");
           el.textContent = line.text || (st.synced ? "* * *" : "\u00a0");
-          if (st.synced) el.onclick = () => seekToLyricLine(i);
+          if (st.synced) el.onclick = () => onLyricLineTap(i);
           frag.appendChild(el);
         });
         container.appendChild(frag);
@@ -5753,7 +5860,7 @@
         const cur = $id("lf-cur");
         if (!cur) return;
         const { current, duration } = currentPlaybackTimes();
-        const t = current - lyricsOffsetFor(lyricsState.trackId);
+        const t = current + LYRICS_LEAD - lyricsOffsetFor(lyricsState.trackId);
         const p = lyricLineProgress(
           lyricsState.lines,
           lyricsActiveIdx,
@@ -5784,9 +5891,16 @@
       function nudgeLyrics(delta) {
         const id = lyricsState.trackId;
         if (!id) return;
-        const next = Math.round((lyricsOffsetFor(id) + delta) * 10) / 10;
+        setLyricsOffset(id, lyricsOffsetFor(id) + delta);
+      }
+
+      function setLyricsOffset(id, value) {
+        const next = Math.max(
+          -MAX_LYRICS_OFFSET,
+          Math.min(MAX_LYRICS_OFFSET, Math.round(value * 10) / 10),
+        );
         lyricsOffsets.delete(id); // re-insert as the most recent
-        if (next) lyricsOffsets.set(id, Math.max(-30, Math.min(30, next)));
+        if (next) lyricsOffsets.set(id, next);
         try {
           window.localStorage.setItem(
             LYRICS_OFFSETS_KEY,
@@ -5797,6 +5911,70 @@
         lyricsActiveIdx = -2;
         lyricsUserScrollUntil = 0;
         updateLyricsHighlight();
+      }
+
+      /* SYNC: tap the button, then tap the line you are hearing. The
+         lyrics shift so that line is "now", and the shift is saved for this
+         video. Works for any song, whatever the video's intro/outro. */
+      function setTapSync(on) {
+        const ok =
+          lyricsMode && lyricsState.status === "ok" && lyricsState.synced;
+        lyricsTapSync = !!on && ok;
+        clearTimeout(lyricsTapSyncTimer);
+        const screen = $id("lyrics-screen");
+        const btn = $id("lyrics-tapsync");
+        if (screen) screen.classList.toggle("tap-sync", lyricsTapSync);
+        if (btn) {
+          btn.setAttribute("aria-pressed", String(lyricsTapSync));
+          if (lyricsTapSync) btn.classList.remove("hint");
+        }
+        if (lyricsTapSync) {
+          lyricsUserScrollUntil = 0;
+          showLyricsToast("TAP THE LINE YOU HEAR NOW", true);
+          lyricsTapSyncTimer = setTimeout(() => {
+            setTapSync(false);
+            hideLyricsToast();
+          }, 20000);
+        }
+      }
+
+      function syncToLyricLine(i) {
+        const line = lyricsState.lines && lyricsState.lines[i];
+        const id = lyricsState.trackId;
+        setTapSync(false);
+        if (!line || line.time == null || !id) return;
+        const { current, duration } = currentPlaybackTimes();
+        if (!duration) {
+          lcdFlash("PLAY THE SONG, THEN SYNC");
+          return;
+        }
+        setLyricsOffset(id, tapSyncOffset(current, line.time));
+        const o = lyricsOffsetFor(id);
+        lcdFlash(`LYRICS SYNCED ${o > 0 ? "+" : ""}${o.toFixed(1)}S`);
+      }
+
+      function onLyricLineTap(i) {
+        if (lyricsTapSync) syncToLyricLine(i);
+        else seekToLyricLine(i);
+      }
+
+      /* Lyrics found for a different-length version of the song (intro,
+         outro, edit): say so once and point at SYNC. */
+      function maybeHintLengthGap(duration) {
+        const st = lyricsState;
+        if (!st.synced || !st.match || st.gapChecked || !duration) return;
+        st.gapChecked = true;
+        const id = st.trackId;
+        const gap = lyricsLengthGap(st.match, duration);
+        const btn = $id("lyrics-tapsync");
+        if (btn) btn.classList.remove("hint");
+        if (Math.abs(gap) < LYRICS_GAP_HINT || lyricsOffsetFor(id)) return;
+        if (btn) btn.classList.add("hint");
+        if (lyricsGapHinted.has(id)) return;
+        lyricsGapHinted.add(id);
+        lcdFlash(
+          `VIDEO ${Math.round(Math.abs(gap))}S ${gap > 0 ? "LONGER" : "SHORTER"} \u00b7 OFF? TAP SYNC`,
+        );
       }
 
       function scrollLyricTo(container, top) {
@@ -5852,8 +6030,12 @@
           return;
         }
 
+        maybeHintLengthGap(duration);
         const offset = lyricsOffsetFor(lyricsState.trackId);
-        const idx = lyricIndexAt(lyricsState.lines, current - offset);
+        const idx = lyricIndexAt(
+          lyricsState.lines,
+          current + LYRICS_LEAD - offset,
+        );
         if (idx === lyricsActiveIdx) {
           updateKaraokeFill();
           return;
@@ -5897,6 +6079,14 @@
         const later = $id("lyrics-later");
         if (earlier) earlier.onclick = () => nudgeLyrics(-0.5);
         if (later) later.onclick = () => nudgeLyrics(0.5);
+        const tapSync = $id("lyrics-tapsync");
+        if (tapSync) {
+          tapSync.onclick = () => {
+            const wasOn = lyricsTapSync;
+            setTapSync(!wasOn);
+            if (wasOn) hideLyricsToast();
+          };
+        }
         buildLyricsOptionsUI();
         const optsBtn = $id("lyrics-opts-btn");
         const optsDone = $id("lyrics-opts-done");
@@ -5915,7 +6105,7 @@
           const el = $id(id);
           if (el) {
             el.onclick = () => {
-              if (el.dataset.i !== "") seekToLyricLine(Number(el.dataset.i));
+              if (el.dataset.i !== "") onLyricLineTap(Number(el.dataset.i));
             };
           }
         });
@@ -5929,17 +6119,6 @@
           lines.addEventListener("touchmove", hold, { passive: true });
         }
         setLyricsMode(lyricsMode, { instant: true });
-      }
-
-      function toggleCompactWidget() {
-        let isCompact = false;
-        animateHeight($id("mp3-case"), () => {
-          isCompact = appContainer.classList.toggle("compact-widget");
-        });
-        const btn = $id("btn-compact");
-        if (btn) btn.classList.toggle("engaged", isCompact);
-        if (isCompact) resizeFloatingWidgetWindow(false);
-        lcdFlash(isCompact ? "MINI MODE ON" : "FULL MODE ON");
       }
 
       /* =========================================================
@@ -5981,7 +6160,6 @@
           toggleArtMode,
           popOutPlayer,
           dockPlayerBack,
-          toggleCompactWidget,
           playTrack,
           removeTrack,
           setHardwareVolume,
@@ -6589,19 +6767,18 @@
         drawGrille(ctx, 24, cy - 15);
         drawGrille(ctx, W - 54, cy - 15);
         drawWell(ctx, 80, cy, 76);
-        drawWell(ctx, 172, cy, 116);
+        drawWell(ctx, 163, cy, 134, 52);
         drawWell(ctx, 304, cy, 76);
         drawHwButton(ctx, 99, cy, 14, "repeat", t, isRepeat);
         drawHwButton(ctx, 137, cy, 14, "shuffle", t, isShuffle);
-        drawHwButton(ctx, 192, cy, 14, "prev", t, false);
-        drawHwButton(ctx, 230, cy, 18, isPlaying ? "pause" : "play", t, false);
-        drawHwButton(ctx, 268, cy, 14, "next", t, false);
+        drawHwButton(ctx, 186, cy, 17, "prev", t, false);
+        drawHwButton(ctx, 230, cy, 22, isPlaying ? "pause" : "play", t, false);
+        drawHwButton(ctx, 274, cy, 17, "next", t, false);
         drawHwButton(ctx, 323, cy, 14, "plus", t, false);
         drawHwButton(ctx, 361, cy, 14, "heart", t, false);
       }
 
-      function drawWell(ctx, x, cy, w) {
-        const h = 38;
+      function drawWell(ctx, x, cy, w, h = 38) {
         const g = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
         g.addColorStop(0, "rgba(0,0,0,0.30)");
         g.addColorStop(1, "rgba(255,255,255,0.35)");
@@ -6675,7 +6852,7 @@
           icon,
           cx,
           cy,
-          r >= 18 ? 15 : 12,
+          r >= 20 ? 19 : r >= 16 ? 15 : 12,
           active ? "#004d1a" : t.btnInk,
         );
       }
